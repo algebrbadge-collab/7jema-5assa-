@@ -17,6 +17,7 @@ import {
   useExpenseBreakdown,
 } from '../hooks/useDashboard'
 import { formatTND, getLocalizedName } from '../lib/utils'
+import { bookingLink } from '../lib/publicUrl'
 import type { Period } from '../types'
 import { cn } from '../lib/utils'
 
@@ -51,8 +52,7 @@ export const Dashboard: React.FC = () => {
     (cur.total_revenue > (best?.total_revenue || 0)) ? cur : best, barberSummary[0]
   )
 
-  const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
-  const generalBookingUrl = `${baseUrl}/book`
+  const generalBookingUrl = bookingLink(shop?.slug)
   const shopName = getLocalizedName(shop, locale) || 'Barber Craft'
 
   const handleCopy = (url: string, key = 'general') => {
@@ -319,7 +319,7 @@ export const Dashboard: React.FC = () => {
                 {/* ── Mobile Card List (< md) ── */}
                 <div className="block md:hidden divide-y divide-ink-600">
                   {(barberSummary || []).map((item) => {
-                    const barberUrl = `${generalBookingUrl}?barber=${item.barber.id}`
+                    const barberUrl = bookingLink(shop?.slug, item.barber.id)
                     const isCopied = copiedLink === `b-${item.barber.id}`
                     const barberName = getLocalizedName(item.barber, locale)
 
@@ -378,7 +378,7 @@ export const Dashboard: React.FC = () => {
                     </thead>
                     <tbody>
                       {(barberSummary || []).map((item) => {
-                        const barberUrl = `${generalBookingUrl}?barber=${item.barber.id}`
+                        const barberUrl = bookingLink(shop?.slug, item.barber.id)
                         const isCopied = copiedLink === `b-${item.barber.id}`
                         const barberName = getLocalizedName(item.barber, locale)
 

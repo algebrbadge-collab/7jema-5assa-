@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useBarbers } from '../hooks/useBarbers'
 
 import { tx, getI18nLocale } from '../i18n'
+import { bookingLink } from '../lib/publicUrl'
 import { getLocalizedName } from '../lib/utils'
 export function ShareBookingLink() {
   const { shop } = useAuth()
@@ -19,13 +20,10 @@ export function ShareBookingLink() {
   const [qrDataUrl, setQrDataUrl] = useState<string>('')
 
   const shopName = getLocalizedName(shop) || 'Barber Craft'
-  const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
-  const generalBookingUrl = shop?.slug ? `${baseUrl}/book/${shop.slug}` : `${baseUrl}/book`
+  const generalBookingUrl = bookingLink(shop?.slug)
 
   // Current active link based on selected barber
-  const activeBookingUrl = selectedBarberId
-    ? `${generalBookingUrl}?barber=${selectedBarberId}`
-    : generalBookingUrl
+  const activeBookingUrl = bookingLink(shop?.slug, selectedBarberId || null)
 
   const selectedBarber = (barbers || []).find((b) => b.id === selectedBarberId)
 
@@ -378,7 +376,7 @@ export function ShareBookingLink() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {(barbers || []).map((b) => {
-              const barberUrl = `${generalBookingUrl}?barber=${b.id}`
+              const barberUrl = bookingLink(shop?.slug, b.id)
               const isSelected = selectedBarberId === b.id
               const barberName = getLocalizedName(b)
 

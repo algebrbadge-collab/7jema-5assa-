@@ -7,6 +7,7 @@ import { apiClient } from '../api/client'
 import { Modal } from '../components/ui/Modal'
 
 import { tx, getI18nLocale } from '../i18n'
+import { inviteLink } from '../lib/publicUrl'
 export function Invitations() {
   const [invitations, setInvitations] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -199,7 +200,7 @@ export function Invitations() {
                       <td className="py-3.5 px-4 text-center">
                         {isPending ? (
                           <button
-                            onClick={() => handleCopy(inv.invite_url, inv.id)}
+                            onClick={() => handleCopy(inviteLink(inv.token, inv.invite_url), inv.id)}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-ink-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs transition-all border border-ink-600"
                           >
                             {copiedId === inv.id ? (

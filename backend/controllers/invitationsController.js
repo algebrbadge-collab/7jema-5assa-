@@ -1,3 +1,4 @@
+import { appLink } from '../utils/publicUrl.js';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
@@ -36,7 +37,7 @@ export async function createInvitation(req, res) {
     const { error } = await supabase.from('barber_invitations').insert(newInvite);
     if (error) throw error;
 
-    const inviteUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/invite/${token}`;
+    const inviteUrl = appLink(req, `/invite/${token}`);
 
     return res.status(201).json({
       success: true,
@@ -213,7 +214,7 @@ export async function listInvitations(req, res) {
 
     const enriched = (invites || []).map((inv) => ({
       ...inv,
-      invite_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/invite/${inv.token}`,
+      invite_url: appLink(req, `/invite/${inv.token}`),
       is_expired: new Date(inv.expires_at).getTime() < Date.now(),
     }));
 
