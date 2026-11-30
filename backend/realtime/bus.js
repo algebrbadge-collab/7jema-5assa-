@@ -23,6 +23,8 @@ export function createSupabaseBus({ url, serviceKey, secret }) {
   const handlers = new Set();
   const queue = [];
   let ready = false;
+  let state = 'connecting';
+  let lastError = null;
 
   const channel = client.channel(topic, {
     config: { private: true, broadcast: { self: false, ack: false } },
@@ -35,11 +37,14 @@ export function createSupabaseBus({ url, serviceKey, secret }) {
   });
 
   channel.subscribe((status, err) => {
+    state = status;
     if (status === 'SUBSCRIBED') {
       ready = true;
+      lastError = null;
       while (queue.length) void channel.send({ type: 'broadcast', event: 'change', payload: queue.shift() });
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
       ready = false;
+      lastError = err?.message || status;
       console.error(`[realtime-bus] ${status}${err ? `: ${err.message}` : ''} — retrying automatically`);
     } else if (status === 'CLOSED') {
       ready = false;
@@ -47,6 +52,9 @@ export function createSupabaseBus({ url, serviceKey, secret }) {
   });
 
   return {
+    status() {
+      return { state, ready, queued: queue.length, last_error: lastError };
+    },
     send(payload) {
       if (ready) {
         void channel.send({ type: 'broadcast', event: 'change', payload }).catch((e) => {

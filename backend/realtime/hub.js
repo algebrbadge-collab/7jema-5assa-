@@ -41,7 +41,13 @@ class RealtimeHub {
     let publicCount = 0;
     for (const set of this.clients.values()) privateCount += set.size;
     for (const set of this.publicClients.values()) publicCount += set.size;
-    return { shops: this.clients.size, clients: privateCount, publicClients: publicCount, seq: this.seq };
+    return {
+      shops: this.clients.size,
+      clients: privateCount,
+      publicClients: publicCount,
+      seq: this.seq,
+      bus: this.bus?.status?.() ?? 'off',
+    };
   }
 
   /**
