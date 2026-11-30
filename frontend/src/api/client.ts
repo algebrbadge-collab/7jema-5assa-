@@ -2,7 +2,13 @@ import axios from 'axios'
 import toast from 'react-hot-toast'
 
 import { tx, txServer } from '../i18n'
-const RAW_API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3001/api' : '/api')
+const CONFIGURED_API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3001/api' : '/api')
+
+// Safety net: a production build served from a real domain must never talk to
+// a developer's localhost API (e.g. if a local .env leaked into the build).
+const isLocalApi = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(CONFIGURED_API_URL)
+const isLocalPage = typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)
+const RAW_API_URL = !import.meta.env.DEV && isLocalApi && !isLocalPage ? '/api' : CONFIGURED_API_URL
 export const API_BASE_URL = RAW_API_URL.endsWith('/api') ? RAW_API_URL : `${RAW_API_URL.replace(/\/+$/, '')}/api`
 
 const TOKEN_KEYS = ['barbercraft_token', 'ajjem_token', 'auth_token'] as const
