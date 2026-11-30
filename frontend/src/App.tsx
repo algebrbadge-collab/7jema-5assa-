@@ -10,6 +10,7 @@ import { RealtimeProvider } from './contexts/RealtimeContext'
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute'
 import { PinModal } from './components/ui/PinModal'
 import { OfflineBanner } from './components/ui/OfflineBanner'
+import { UpdateNotifier } from './components/ui/UpdateNotifier'
 
 import { tx } from './i18n'
 // Public SaaS Pages
@@ -121,6 +122,7 @@ export function App() {
             <LocaleRemount>
             <GlobalPinListener />
             <OfflineBanner />
+            <UpdateNotifier />
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 {/* ── Public Routes ────────────────────────────────────────── */}
