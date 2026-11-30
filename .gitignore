@@ -20,3 +20,6 @@ backend/data/*.json
 # Local tooling
 .claude/settings.local.json
 backend/uploads/*
+
+.vercel
+.env*
