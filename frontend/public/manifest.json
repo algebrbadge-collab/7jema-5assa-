@@ -1,0 +1,19 @@
+{
+  "short_name": "Barber Craft",
+  "name": "Barber Craft - المحاسبة والإدارة المالية للصالونات",
+  "description": "نظام مالي وإداري متقدم لصالونات الحلاقة في تونس",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "192x192 512x512"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#f6f4f0",
+  "theme_color": "#3656bd",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "dir": "rtl",
+  "lang": "ar"
+}

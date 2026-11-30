@@ -1,0 +1,11 @@
+{
+  "name": "ajjem",
+  "private": true,
+  "type": "module",
+  "description": "Ajjem / Barber Craft — barbershop accounting SaaS (Vite frontend + Express API on Vercel)",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "npm run build --prefix frontend",
+    "test": "npm test --prefix backend"
+  }
+}

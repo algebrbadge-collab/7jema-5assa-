@@ -1,0 +1,415 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Ajjem design tokens
+   Deep ink surfaces, a single warm-gold accent, and quiet glass layers.
+   ───────────────────────────────────────────────────────────────────────────── */
+:root {
+  /* Barbershop in daylight */
+  --ink-950: #f6f4f0;   /* page: warm paper */
+  --ink-900: #ffffff;   /* chrome */
+  --ink-800: #ffffff;   /* cards */
+  --ink-700: #f1eee8;   /* hover */
+  --line: #ebe7e0;
+  --line-strong: #ddd8ce;
+  --text: #1b1a18;
+  --pole-blue: #3656bd;
+  --pole-red: #cf3e2c;
+  --pole-white: #ffffff;
+  --brass: var(--pole-blue);
+  --shadow-card: 0 1px 2px rgba(20, 20, 18, 0.04), 0 1px 1px rgba(20, 20, 18, 0.03);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply text-slate-200 antialiased;
+    min-height: 100vh;
+    background-color: var(--ink-950);
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+    font-synthesis: none;
+  }
+
+  /* The Kufic display face is the typographic signature, reserved for large
+     display text where its long horizontal strokes read well. Smaller titles
+     stay in Plex Arabic for legibility. */
+  h1, .font-display {
+    font-family: 'Reem Kufi', 'IBM Plex Sans Arabic', sans-serif;
+    /* Reem Kufi is cleanest at 600; heavier utilities would smear its strokes */
+    font-weight: 600 !important;
+    letter-spacing: 0;
+  }
+
+  /* Arabic is a connected script: any letter-spacing breaks the joins between
+     letters. Neutralise every tracking utility in Arabic locales. */
+  html[lang^='ar'] *:not(.num) {
+    letter-spacing: 0 !important;
+  }
+
+
+  ::selection {
+    background: rgba(54, 86, 189, 0.18);
+    color: var(--text);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brass);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #d4cfc5;
+    border: 2px solid var(--ink-950);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #b5afa4;
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(0.75) sepia(0.3);
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply rounded-2xl border;
+    background: var(--ink-800);
+    border-color: var(--line-strong);
+  }
+
+  .card {
+    @apply rounded-2xl border p-5;
+    background: var(--ink-800);
+    border-color: var(--line);
+    box-shadow: var(--shadow-card);
+  }
+
+  .card-sm {
+    @apply rounded-xl border p-4;
+    background: var(--ink-800);
+    border-color: var(--line);
+  }
+
+  .btn-base {
+    @apply inline-flex items-center justify-center gap-2 text-sm font-medium px-4 py-2.5 rounded-lg select-none;
+    transition: transform 0.15s var(--ease-out), background-color 0.2s, box-shadow 0.2s, opacity 0.2s, color 0.2s;
+  }
+  .btn-base:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn-base:disabled {
+    @apply opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn-base text-[#ffffff] font-semibold bg-amber-500;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.18) inset, 0 2px 6px -2px rgba(54, 86, 189, 0.45);
+  }
+  .btn-primary:hover:not(:disabled) {
+    @apply bg-amber-600;
+  }
+
+  .btn-secondary {
+    @apply btn-base text-slate-200 border bg-transparent;
+    border-color: var(--line-strong);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    @apply text-white bg-ink-700;
+  }
+
+  .btn-danger {
+    @apply btn-base bg-rose-500 hover:bg-rose-600 text-[#ffffff];
+  }
+
+  .btn-success {
+    @apply btn-base bg-emerald-500 hover:bg-emerald-600 text-[#ffffff];
+  }
+
+  .btn-ghost {
+    @apply btn-base text-slate-400 hover:text-white hover:bg-white/[0.06] px-2.5 py-2;
+  }
+
+  .icon-btn {
+    @apply inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 border border-transparent;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.15s var(--ease-out);
+  }
+  .icon-btn:hover {
+    @apply text-white bg-white/[0.06];
+    border-color: var(--line);
+  }
+  .icon-btn:active {
+    transform: scale(0.94);
+  }
+
+  .input-field {
+    @apply w-full rounded-lg px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 border;
+    background: var(--ink-950);
+    border-color: var(--line-strong);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input-field:hover {
+    border-color: #c9c3b8;
+  }
+  .input-field:focus {
+    @apply outline-none;
+    border-color: var(--brass);
+    box-shadow: 0 0 0 3px rgba(54, 86, 189, 0.14);
+  }
+
+  .label {
+    @apply block text-xs font-semibold text-slate-300 mb-1.5 tracking-wide;
+  }
+
+  .table-header {
+    @apply text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 text-start;
+  }
+
+  .table-cell {
+    @apply px-4 py-3 text-sm text-slate-200 text-start;
+  }
+
+  .table-row {
+    @apply border-b transition-colors;
+    border-color: var(--line);
+  }
+  .table-row:hover {
+    background: #faf8f5;
+  }
+
+  .nav-link {
+    @apply flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-all duration-200 text-sm font-medium;
+  }
+
+  .nav-link.active {
+    @apply bg-ink-700 text-amber-300;
+  }
+
+  .period-tab {
+    @apply px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 text-slate-400 hover:text-white;
+  }
+
+  .period-tab.active {
+    @apply bg-amber-500 text-[#ffffff] font-bold;
+  }
+
+  .stat-card {
+    @apply rounded-2xl border p-5 relative overflow-hidden;
+    background: var(--ink-800);
+    border-color: var(--line);
+    box-shadow: var(--shadow-card);
+  }
+
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  /* Realtime "live" indicator */
+  .live-chip {
+    @apply inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/25 bg-emerald-500/10;
+  }
+  .live-dot {
+    @apply relative inline-flex w-2 h-2 rounded-full bg-emerald-400;
+  }
+  .live-dot::after {
+    content: '';
+    @apply absolute inset-0 rounded-full bg-emerald-400;
+    animation: live-ping 1.8s var(--ease-out) infinite;
+  }
+
+  /* Skeleton shimmer */
+  .skeleton {
+    @apply rounded-lg;
+    background: linear-gradient(90deg, #efece6 25%, #f7f5f1 37%, #efece6 63%);
+    background-size: 400% 100%;
+    animation: shimmer 1.4s ease infinite;
+  }
+
+  /* Signature motif: a thin barber-pole stripe (brass / bone / oxblood). */
+  .pole-stripe {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--pole-red) 0 6px,
+      var(--pole-white) 6px 12px,
+      var(--pole-blue) 12px 18px,
+      var(--pole-white) 18px 24px
+    );
+  }
+
+  /* Ledger rule: the dashed line of a receipt. */
+  .ledger-rule {
+    border-top: 1px dashed #d4cfc5;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-medium uppercase text-amber-400/90;
+    letter-spacing: 0.08em;
+  }
+
+  .num {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kbd {
+    @apply inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-md text-[10px] font-semibold text-slate-400 border;
+    border-color: var(--line-strong);
+    background: #f6f4f0;
+  }
+}
+
+/* Directional icons were drawn for RTL ("left" = forward). Mirror them in LTR
+   languages. Uses the individual 'scale' property so it composes with any
+   rotate/transform utilities already on the icon. */
+[dir='ltr'] .lucide-chevron-left,
+[dir='ltr'] .lucide-chevron-right,
+[dir='ltr'] .lucide-arrow-left,
+[dir='ltr'] .lucide-arrow-right,
+[dir='ltr'] .lucide-chevrons-left,
+[dir='ltr'] .lucide-chevrons-right {
+  scale: -1 1;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes overlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+@keyframes live-ping {
+  0% { transform: scale(1); opacity: 0.7; }
+  80%, 100% { transform: scale(2.6); opacity: 0; }
+}
+
+@keyframes flash-update {
+  0% { box-shadow: 0 0 0 0 rgba(54, 86, 189, 0.35); }
+  100% { box-shadow: 0 0 0 14px rgba(54, 86, 189, 0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.35s var(--ease-out) both;
+}
+
+.animate-slide-in {
+  animation: slideIn 0.35s var(--ease-out) both;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.28s var(--ease-out) both;
+}
+
+.animate-overlay-in {
+  animation: overlayIn 0.2s ease both;
+}
+
+.animate-flash {
+  animation: flash-update 0.9s var(--ease-out);
+}
+
+.page-enter {
+  animation: fadeIn 0.4s var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* RTL fixes for recharts */
+.recharts-wrapper {
+  direction: ltr;
+}
+
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  border-radius: 8px !important;
+  border-color: #e5e1d9 !important;
+  background: #ffffff !important;
+  box-shadow: 0 8px 20px -10px rgba(20, 20, 18, 0.18);
+}
+
+/* Professional Print Styles for Receipts and Reports */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #print-section, #print-section * {
+    visibility: visible;
+  }
+
+  #print-section {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 30px;
+    background: white !important;
+    color: black !important;
+    display: block !important;
+  }
+}

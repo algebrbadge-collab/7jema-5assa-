@@ -1,0 +1,32 @@
+[
+  {
+    "id": "1",
+    "key": "shop_name",
+    "value": "AJJEM Barbershop",
+    "description": "Nom du salon"
+  },
+  {
+    "id": "2",
+    "key": "shop_name_ar",
+    "value": "صالون عجم للحلاقة الراقية",
+    "description": "اسم الصالون بالعربية"
+  },
+  {
+    "id": "3",
+    "key": "phone",
+    "value": "+216 20 000 000",
+    "description": "الهاتف"
+  },
+  {
+    "id": "4",
+    "key": "currency",
+    "value": "د.ت",
+    "description": "العملة"
+  },
+  {
+    "id": "5",
+    "key": "timezone",
+    "value": "Africa/Tunis",
+    "description": "التوقيت"
+  }
+]

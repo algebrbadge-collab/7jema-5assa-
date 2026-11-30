@@ -1,0 +1,259 @@
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import { createHash, randomUUID, timingSafeEqual } from 'crypto';
+import supabase from '../config/supabase.js';
+
+export const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_ISSUER = 'ajjem-api';
+const JWT_AUDIENCE = 'ajjem-client';
+
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  throw new Error('JWT_SECRET must be configured with at least 32 characters.');
+}
+
+// ─── Generate JWT Token ───────────────────────────────────────────────────────
+export function generateToken(user, expiresIn = '7d', sessionId = randomUUID()) {
+  return jwt.sign(
+    {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      shop_id: user.shop_id,
+      full_name: user.full_name,
+      barber_id: user.barber_id || null,
+      sid: sessionId,
+    },
+    JWT_SECRET,
+    { expiresIn, issuer: JWT_ISSUER, audience: JWT_AUDIENCE, algorithm: 'HS256' }
+  );
+}
+
+export function verifyToken(token) {
+  return jwt.verify(token, JWT_SECRET, {
+    algorithms: ['HS256'],
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
+  });
+}
+
+function tokenHash(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function hashesMatch(left, right) {
+  if (!left || !right || left.length !== right.length) return false;
+  return timingSafeEqual(Buffer.from(left, 'hex'), Buffer.from(right, 'hex'));
+}
+
+export async function createSession(user, req) {
+  const sessionId = randomUUID();
+  const token = generateToken(user, '7d', sessionId);
+  const decoded = verifyToken(token);
+  const { error } = await supabase.from('user_sessions').insert({
+    id: sessionId,
+    user_id: user.id,
+    token_hash: tokenHash(token),
+    device_info: req?.headers?.['user-agent'] || 'Browser',
+    ip_address: req?.ip || null,
+    last_active_at: new Date().toISOString(),
+    expires_at: new Date(decoded.exp * 1000).toISOString(),
+    is_revoked: false,
+  });
+  if (error) throw error;
+  return token;
+}
+
+async function attachSession(req, token) {
+  const decoded = verifyToken(token);
+  if (!decoded.id || !decoded.sid) {
+    const error = new Error('Invalid session');
+    error.status = 401;
+    throw error;
+  }
+
+  const { data: session, error: sessionError } = await supabase
+    .from('user_sessions')
+    .select('id, user_id, token_hash, expires_at, is_revoked')
+    .eq('id', decoded.sid)
+    .eq('user_id', decoded.id)
+    .maybeSingle();
+  if (sessionError) {
+    sessionError.status = 503;
+    throw sessionError;
+  }
+
+  if (
+    !session || session.is_revoked || new Date(session.expires_at).getTime() <= Date.now() ||
+    !hashesMatch(session.token_hash, tokenHash(token))
+  ) {
+    const error = new Error('Invalid or revoked session');
+    error.status = 401;
+    throw error;
+  }
+
+  const { data: user, error: userError } = await supabase
+    .from('users')
+    .select('id, email, full_name, phone, role, shop_id, barber_id, is_verified')
+    .eq('id', decoded.id)
+    .maybeSingle();
+  if (userError) {
+    userError.status = 503;
+    throw userError;
+  }
+  if (!user || !user.is_verified) {
+    const error = new Error('Inactive account');
+    error.status = 401;
+    throw error;
+  }
+
+  req.user = user;
+  req.session = session;
+  req.authToken = token;
+}
+
+// ─── Global Auth Resolver Middleware ─────────────────────────────────────────
+// Decodes JWT if present without rejecting optional routes
+export async function resolveAuth(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    try {
+      await attachSession(req, token);
+    } catch (error) {
+      req.user = null;
+      req.session = null;
+      if (error.status === 503) {
+        return res.status(503).json({ success: false, error: 'تعذر التحقق من الجلسة حالياً' });
+      }
+    }
+  }
+  next();
+}
+
+// ─── Authenticate Middleware (Strict) ─────────────────────────────────────────
+export async function authenticate(req, res, next) {
+  if (req.user && req.session) return next();
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ success: false, error: 'غير مصرّح: يرجى تسجيل الدخول أولاً' });
+  }
+
+  const token = authHeader.split(' ')[1];
+  try {
+    await attachSession(req, token);
+    return next();
+  } catch (err) {
+    if (err.status === 503) {
+      return res.status(503).json({ success: false, error: 'تعذر التحقق من الجلسة حالياً' });
+    }
+    if (err.name === 'TokenExpiredError') {
+      return res.status(401).json({ success: false, error: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول' });
+    }
+    return res.status(401).json({ success: false, error: 'رمز الدخول غير صالح' });
+  }
+}
+
+// ─── Role Authorization Middleware ────────────────────────────────────────────
+export function requireRole(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ success: false, error: 'غير مصرّح' });
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        error: 'صلاحيات غير كافية: ليس لديك إذن للوصول إلى هذه الخاصية',
+      });
+    }
+    next();
+  };
+}
+
+const publicApiRoutes = [
+  ['GET', /^\/api\/health\/?$/],
+  ['POST', /^\/api\/auth\/(register-owner|register-customer|login|forgot-password|reset-password)\/?$/],
+  ['GET', /^\/api\/appointments\/available-slots\/?$/],
+  ['POST', /^\/api\/appointments\/?$/],
+  ['GET', /^\/api\/(barbers|services)\/?$/],
+  ['GET', /^\/api\/invitations\/verify\/[^/]+\/?$/],
+  ['POST', /^\/api\/invitations\/accept\/[^/]+\/?$/],
+  ['GET', /^\/api\/public\/shops\/[^/]+\/?$/],
+  ['GET', /^\/api\/realtime\/public\/[^/]+\/?$/],
+];
+
+export function isPublicApiRequest(method, originalUrl) {
+  const pathname = String(originalUrl || '').split('?')[0];
+  return publicApiRoutes.some(([allowedMethod, route]) => allowedMethod === method && route.test(pathname));
+}
+
+export function requireAuthentication(req, res, next) {
+  if (isPublicApiRequest(req.method, req.originalUrl)) return next();
+  return authenticate(req, res, next);
+}
+
+// ─── Personal Security PIN Verification Middleware ────────────────────────────
+export function requirePin(actionType = 'require_for_reports') {
+  return async (req, res, next) => {
+    try {
+      const shopId = getActiveShopId(req);
+      if (!shopId) {
+        return res.status(403).json({ success: false, error: 'لا يوجد صالون مرتبط بهذا الحساب' });
+      }
+
+      // Check shop PIN status
+      const { data: shop } = await supabase
+        .from('shops')
+        .select('id, pin_hash, pin_enabled, pin_settings')
+        .eq('id', shopId)
+        .single();
+
+      if (!shop || !shop.pin_enabled || !shop.pin_hash) {
+        return next();
+      }
+
+      const settings = shop.pin_settings || {};
+      if (settings[actionType] === false) {
+        return next();
+      }
+
+      // Check for valid PIN clearance token in header
+      const pinToken = req.headers['x-pin-token'];
+      if (!pinToken) {
+        return res.status(403).json({
+          success: false,
+          require_pin: true,
+          error: 'رمز الأمان PIN مطلوب لتأكيد هذه العملية الحساسة',
+        });
+      }
+
+      try {
+        const decodedPin = verifyToken(pinToken);
+        if (
+          decodedPin.shop_id !== shopId || decodedPin.purpose !== 'pin_clearance' ||
+          decodedPin.user_id !== req.user?.id
+        ) {
+          return res.status(403).json({
+            success: false,
+            require_pin: true,
+            error: 'رمز الأمان PIN غير صالح لهذا الصالون',
+          });
+        }
+        next();
+      } catch {
+        return res.status(403).json({
+          success: false,
+          require_pin: true,
+          error: 'انتهت صلاحية جلسة رمز الأمان PIN، يرجى إعادة إدخال الرمز',
+        });
+      }
+    } catch (err) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  };
+}
+
+// ─── Multi-Tenant Isolation Helper ────────────────────────────────────────────
+// Guaranteed multi-tenant isolation: An authenticated user NEVER sees another shop's data!
+export function getActiveShopId(req) {
+  return req.user?.shop_id || null;
+}
