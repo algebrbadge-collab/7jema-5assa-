@@ -1025,5 +1025,6 @@
  "مرحباً {0}، هذا رابط انضمامك إلى فريق الصالون: {1}": "Hi {0}, here is your link to join the shop team: {1}",
  "رمز QR لدعوة الحلاق": "Barber invitation QR code",
  "اطلب من {0} مسح الرمز بكاميرا الهاتف لفتح صفحة الانضمام مباشرة.": "Ask {0} to scan this with their phone camera to open the join page directly.",
- "واتساب": "WhatsApp"
+ "واتساب": "WhatsApp",
+ "البيانات المرسلة غير صالحة": "The submitted data is invalid"
 }
