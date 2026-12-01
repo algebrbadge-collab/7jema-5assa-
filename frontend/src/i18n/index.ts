@@ -2,7 +2,8 @@
  * Runtime translation for UI copy.
  *
  * The Arabic source text is the key: `tx('حفظ')` returns "Save" in English,
- * "Enregistrer" in French, and the Arabic itself for Arabic locales. Positional
+ * "Enregistrer" in French, "سجّل" in Tunisian derja, and the Arabic itself for
+ * standard Arabic. Positional
  * placeholders `{0}`, `{1}` … are filled from the extra arguments, so word
  * order can differ between languages.
  *
@@ -14,12 +15,15 @@
  */
 import en from './en.json'
 import fr from './fr.json'
+import tn from './tn.json'
 
 export type I18nLocale = 'ar' | 'ar-TN' | 'en' | 'fr'
 
 const dictionaries: Partial<Record<I18nLocale, Record<string, string>>> = {
   en: en as Record<string, string>,
   fr: fr as Record<string, string>,
+  // Tunisian derja (ar-TN): same Arabic source keys, translated to everyday Tunisian
+  'ar-TN': tn as Record<string, string>,
 }
 
 let current: I18nLocale = (() => {
@@ -74,7 +78,7 @@ export function tx(source: string, ...args: unknown[]): string {
  * the part before a colon (server errors sometimes append details).
  */
 export function txServer(message: string): string {
-  if (!message || current === 'ar' || current === 'ar-TN') return message
+  if (!message || current === 'ar') return message
   const whole = tx(message)
   if (whole !== message) return whole
   const idx = message.indexOf(':')

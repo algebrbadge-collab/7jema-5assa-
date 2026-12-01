@@ -144,12 +144,12 @@ export const Transactions: React.FC = () => {
 
   // Handle data format from backend
   const rawList = Array.isArray(txResponse) ? txResponse : (txResponse as any)?.data || []
-  const filteredTxs = rawList.filter((tx: Transaction) => {
-    if (selectedBarberId && tx.barber_id !== selectedBarberId) return false
+  const filteredTxs = rawList.filter((txn: Transaction) => {
+    if (selectedBarberId && txn.barber_id !== selectedBarberId) return false
     if (searchQuery) {
       const q = searchQuery.toLowerCase()
-      const bName = (getLocalizedName(tx.barber) || '').toLowerCase()
-      const sName = (tx.service_name_snapshot || '').toLowerCase()
+      const bName = (getLocalizedName(txn.barber) || '').toLowerCase()
+      const sName = (txn.service_name_snapshot || '').toLowerCase()
       return bName.includes(q) || sName.includes(q)
     }
     return true
@@ -259,47 +259,47 @@ export const Transactions: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredTxs.map((tx: any) => {
-                  const isVoid = tx.status === 'void' || tx.is_void
+                filteredTxs.map((txn: any) => {
+                  const isVoid = txn.status === 'void' || txn.is_void
 
                   return (
                     <tr
-                      key={tx.id}
+                      key={txn.id}
                       className={cn(
                         'hover:bg-white/[0.02] transition',
                         isVoid && 'opacity-50 bg-red-500/[0.02]'
                       )}
                     >
                       <td className="py-3.5 px-4 text-slate-400 whitespace-nowrap">
-                        {formatDateTime(tx.transaction_date || tx.created_at)}
+                        {formatDateTime(txn.transaction_date || txn.created_at)}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-white">
-                        {tx.barber?.name_ar || getLocalizedName(tx.barbers) || tx.barber?.name || tx("حلاق")}
+                        {txn.barber?.name_ar || getLocalizedName(txn.barbers) || txn.barber?.name || tx("حلاق")}
                       </td>
                       <td className="py-3.5 px-4 text-slate-300">
-                        {tx.service_name_snapshot || tx.services?.name || tx("خدمة")}
+                        {txn.service_name_snapshot || txn.services?.name || tx("خدمة")}
                       </td>
                       <td className="py-3.5 px-4 font-bold text-emerald-400 whitespace-nowrap">
-                        {formatTND(tx.price || tx.service_price_snapshot || 0)}
+                        {formatTND(txn.price || txn.service_price_snapshot || 0)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-400">
                         <span className="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-amber-400 font-bold">
-                          {tx.commission_rate_snapshot || 0}%
+                          {txn.commission_rate_snapshot || 0}%
                         </span>
                       </td>
                       <td className="py-3.5 px-4 font-bold text-blue-400 whitespace-nowrap">
-                        {formatTND(tx.commission_amount || 0)}
+                        {formatTND(txn.commission_amount || 0)}
                       </td>
                       <td className="py-3.5 px-4 font-bold text-purple-400 whitespace-nowrap">
-                        {formatTND(tx.shop_share || 0)}
+                        {formatTND(txn.shop_share || 0)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-400">
-                        {paymentMethodLabel(tx.payment_method)}
+                        {paymentMethodLabel(txn.payment_method)}
                       </td>
                       <td className="py-3.5 px-4">
                         {isVoid ? (
                           <Badge variant="danger">{tx("ملغاة")}</Badge>
-                        ) : tx.payment_status === 'paid' ? (
+                        ) : txn.payment_status === 'paid' ? (
                           <Badge variant="success">{tx("مدفوعة")}</Badge>
                         ) : (
                           <Badge variant="warning">{tx("معلقة")}</Badge>
@@ -308,7 +308,7 @@ export const Transactions: React.FC = () => {
                       <td className="py-3.5 px-4 text-center">
                         {!isVoid && (
                           <button
-                            onClick={() => setVoidingTx(tx)}
+                            onClick={() => setVoidingTx(txn)}
                             title={tx("إلغاء المعاملة وتوثيق السبب")}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition"
                           >

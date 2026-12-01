@@ -299,20 +299,20 @@ export const BarberDashboard: React.FC = () => {
                 </Link>
               </div>
             ) : (
-              recentTransactions.map((tx: any) => {
-                const price = tx.service_price_snapshot || tx.price || 0
-                const comm = tx.commission_amount || 0
+              recentTransactions.map((txn: any) => {
+                const price = txn.service_price_snapshot || txn.price || 0
+                const comm = txn.commission_amount || 0
                 return (
                   <div
-                    key={tx.id}
+                    key={txn.id}
                     className="p-3.5 bg-ink-950 border border-ink-800 rounded-2xl flex items-center justify-between gap-3 hover:border-slate-700 transition-all"
                   >
                     <div>
                       <h4 className="font-bold text-white text-sm">
-                        {tx.service_name_snapshot || getLocalizedName(tx.services) || tx("خدمة حلاقة")}
+                        {txn.service_name_snapshot || getLocalizedName(txn.services) || tx("خدمة حلاقة")}
                       </h4>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        {formatDateTime(tx.transaction_date)}
+                        {formatDateTime(txn.transaction_date)}
                       </p>
                     </div>
                     <div className="text-end">

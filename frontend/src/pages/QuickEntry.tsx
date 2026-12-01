@@ -9,7 +9,7 @@ import { useTransactions, useCreateTransaction } from '../hooks/useTransactions'
 import { Badge } from '../components/ui/Badge'
 import { formatTND, formatDateTime, cn, getLocalizedName } from '../lib/utils'
 
-import { tx } from '../i18n'
+import { tx, getI18nLocale } from '../i18n'
 type QuickEntryService = {
   id: string
   service_id?: string
@@ -26,6 +26,11 @@ const defaultQuickServices: QuickEntryService[] = [
   { id: 'quick-kids', name_ar: "قصة أطفال", name: 'Kids haircut', price: 6.000, icon: '' },
   { id: 'quick-grooming', name_ar: "باقة العناية الكاملة", name: 'Full grooming', price: 18.000, icon: '' },
 ]
+
+// Built-in templates store their Arabic name as data; in Tunisian mode show the
+// Tunisian wording on screen without changing what gets saved.
+const displayServiceName = (svc: { id?: string; name?: string; name_ar?: string } | null | undefined) =>
+  svc?.id?.startsWith('quick-') && svc.name_ar && getI18nLocale() === 'ar-TN' ? tx(svc.name_ar) : getLocalizedName(svc)
 
 export const QuickEntry: React.FC = () => {
   const { data: barbers, isLoading: barbersLoading } = useBarbers(true)
@@ -164,7 +169,7 @@ export const QuickEntry: React.FC = () => {
                     )}
                   >
                     <span className="num text-[11px] text-slate-500 text-start">{String(idx + 1).padStart(2, "0")}</span>
-                    <span className="text-xs font-semibold leading-tight line-clamp-1">{getLocalizedName(svc)}</span>
+                    <span className="text-xs font-semibold leading-tight line-clamp-1">{displayServiceName(svc)}</span>
                     <span className="text-amber-400 font-bold text-xs">{formatTND(svc.price)}</span>
                   </button>
                 )
@@ -224,7 +229,7 @@ export const QuickEntry: React.FC = () => {
 
                 <div className="flex justify-between items-center text-slate-400">
                   <span>{tx("الخدمة:")}</span>
-                  <span className="font-bold text-white text-sm">{getLocalizedName(activeService) || tx("خدمة سريعة")}</span>
+                  <span className="font-bold text-white text-sm">{displayServiceName(activeService) || tx("خدمة سريعة")}</span>
                 </div>
 
                 <div className="flex justify-between items-center text-slate-400">
@@ -297,25 +302,25 @@ export const QuickEntry: React.FC = () => {
         </div>
 
         <div className="divide-y divide-slate-800">
-          {recentTxs.slice(0, 4).map((tx: any) => (
-            <div key={tx.id} className="py-2.5 flex items-center justify-between text-xs">
+          {recentTxs.slice(0, 4).map((txn: any) => (
+            <div key={txn.id} className="py-2.5 flex items-center justify-between text-xs">
               <div className="flex items-center gap-3">
                 <span className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-amber-400 font-bold">
-                  {(tx.barber?.name_ar || tx.barbers?.name_ar || tx("ح")).charAt(0)}
+                  {(txn.barber?.name_ar || txn.barbers?.name_ar || tx("ح")).charAt(0)}
                 </span>
                 <div>
                   <span className="font-semibold text-white block">
-                    {tx.service_name_snapshot || tx("خدمة")}
+                    {txn.service_name_snapshot || tx("خدمة")}
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    {tx("بواسطة")} {tx.barber?.name_ar || tx.barbers?.name_ar || tx("حلاق")}
+                    {tx("بواسطة")} {txn.barber?.name_ar || txn.barbers?.name_ar || tx("حلاق")}
                   </span>
                 </div>
               </div>
 
               <div className="text-end" dir="ltr">
-                <span className="font-bold text-emerald-400 block">{formatTND(tx.price || 0)}</span>
-                <span className="text-[10px] text-slate-500">{formatDateTime(tx.transaction_date || tx.created_at)}</span>
+                <span className="font-bold text-emerald-400 block">{formatTND(txn.price || 0)}</span>
+                <span className="text-[10px] text-slate-500">{formatDateTime(txn.transaction_date || txn.created_at)}</span>
               </div>
             </div>
           ))}
