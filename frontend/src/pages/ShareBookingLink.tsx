@@ -34,7 +34,7 @@ export function ShareBookingLink() {
       width: 400,
       margin: 2,
       color: {
-        dark: '#ffffff',
+        dark: '#141412',
         light: '#ffffff',
       },
     })

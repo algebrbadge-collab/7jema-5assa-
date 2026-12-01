@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import {
-  UserPlus, Copy, Check, Trash2, RefreshCw
+  UserPlus, Copy, Check, Trash2, RefreshCw, QrCode
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { apiClient } from '../api/client'
@@ -8,6 +8,7 @@ import { Modal } from '../components/ui/Modal'
 
 import { tx, getI18nLocale } from '../i18n'
 import { inviteLink } from '../lib/publicUrl'
+import { InviteQrModal, type InviteForQr } from '../components/ui/InviteQrModal'
 export function Invitations() {
   const [invitations, setInvitations] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -20,6 +21,7 @@ export function Invitations() {
   const [barberPhone, setBarberPhone] = useState('')
   const [commissionRate, setCommissionRate] = useState('50')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [qrInvite, setQrInvite] = useState<InviteForQr | null>(null)
 
   const fetchInvitations = async () => {
     try {
@@ -46,7 +48,7 @@ export function Invitations() {
 
     try {
       setCreating(true)
-      await apiClient.post('/invitations', {
+      const res = await apiClient.post('/invitations', {
         barber_name: barberName.trim(),
         email: barberEmail.trim() || null,
         phone: barberPhone.trim() || null,
@@ -60,6 +62,8 @@ export function Invitations() {
       setBarberPhone('')
       setCommissionRate('50')
       fetchInvitations()
+      // Show the QR straight away so the barber can scan it from this screen
+      if (res.data?.token) setQrInvite(res.data)
     } catch (err: any) {
       toast.error(err.message || tx("فشل إنشاء الدعوة"))
     } finally {
@@ -199,6 +203,16 @@ export function Invitations() {
 
                       <td className="py-3.5 px-4 text-center">
                         {isPending ? (
+                          <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setQrInvite(inv)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-ink-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs transition-all border border-ink-600"
+                            title={tx('رمز QR لدعوة الحلاق')}
+                          >
+                            <QrCode className="w-3.5 h-3.5 text-amber-400" />
+                            <span>QR</span>
+                          </button>
                           <button
                             onClick={() => handleCopy(inviteLink(inv.token, inv.invite_url), inv.id)}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-ink-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs transition-all border border-ink-600"
@@ -215,6 +229,7 @@ export function Invitations() {
                               </>
                             )}
                           </button>
+                          </div>
                         ) : (
                           <span className="text-slate-600">—</span>
                         )}
@@ -239,6 +254,9 @@ export function Invitations() {
           </div>
         )}
       </div>
+
+      {/* ── Modal: Invitation QR code ───────────────────────────────────────── */}
+      <InviteQrModal invite={qrInvite} onClose={() => setQrInvite(null)} />
 
       {/* ── Modal: Create Invitation ────────────────────────────────────────── */}
       <Modal
