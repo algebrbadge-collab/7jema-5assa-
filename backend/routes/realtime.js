@@ -1,6 +1,6 @@
 import express from 'express';
 import supabase from '../config/supabase.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, requireRole } from '../middleware/auth.js';
 import { realtimeHub } from '../realtime/hub.js';
 
 const router = express.Router();
@@ -8,11 +8,19 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // GET /api/realtime/stream — authenticated, tenant-scoped event stream (SSE)
 router.get('/stream', authenticate, (req, res) => {
+  if (req.user?.role === 'admin') {
+    return realtimeHub.subscribeAdmin(req, res, { user: req.user });
+  }
   const shopId = req.user?.shop_id;
   if (!shopId) {
     return res.status(403).json({ success: false, error: 'لا يوجد صالون مرتبط بهذا الحساب' });
   }
   realtimeHub.subscribe(req, res, { shopId, user: req.user });
+});
+
+// GET /api/realtime/admin-stream — Super Admin global SSE stream
+router.get('/admin-stream', authenticate, requireRole('admin'), (req, res) => {
+  realtimeHub.subscribeAdmin(req, res, { user: req.user });
 });
 
 // GET /api/realtime/public/:shopId — anonymous availability signals for the booking page
@@ -32,9 +40,9 @@ router.get('/public/:shopId', async (req, res) => {
   realtimeHub.subscribe(req, res, { shopId, isPublic: true });
 });
 
-// GET /api/realtime/stats — owner-only diagnostics
+// GET /api/realtime/stats — owner/admin diagnostics
 router.get('/stats', authenticate, (req, res) => {
-  if (req.user.role !== 'owner') return res.status(403).json({ success: false, error: 'غير مسموح' });
+  if (!['owner', 'admin'].includes(req.user.role)) return res.status(403).json({ success: false, error: 'غير مسموح' });
   return res.json({ success: true, data: realtimeHub.stats() });
 });
 

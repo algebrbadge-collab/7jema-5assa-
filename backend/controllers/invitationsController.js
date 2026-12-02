@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import supabase from '../config/supabase.js';
 import { createSession, getActiveShopId } from '../middleware/auth.js';
+import { logUserActivity } from '../utils/activityLogger.js';
 
 // ─── POST /api/invitations ───────────────────────────────────────────────────
 // Owner creates a single-use barber invitation
@@ -190,6 +191,20 @@ export async function acceptInvitation(req, res) {
       .eq('id', invite.id);
 
     const authToken = await createSession(newUser, req);
+
+    await logUserActivity({
+      userId,
+      shopId: invite.shop_id,
+      eventType: 'BARBER_REGISTERED',
+      category: 'auth',
+      method: 'POST',
+      path: `/api/invitations/accept/${token}`,
+      statusCode: 201,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      summary: `انضمام حلاق جديد عبر الدعوة: ${invite.barber_name}`,
+      details: { email: cleanEmail, barber_id: barberId },
+    });
 
     const { data: shopData } = await supabase
       .from('shops')

@@ -28,8 +28,10 @@ import invitationsRouter from './routes/invitations.js';
 import appointmentsRouter from './routes/appointments.js';
 import realtimeRouter from './routes/realtime.js';
 import publicRouter from './routes/public.js';
+import adminRouter from './routes/admin.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { realtimeHub, realtimePublisher } from './realtime/hub.js';
+import { activityTrackerMiddleware } from './utils/activityLogger.js';
 import { signedReceiptUrl } from './utils/receiptStorage.js';
 import { createSupabaseBus } from './realtime/bus.js';
 import supabase from './config/supabase.js';
@@ -196,8 +198,9 @@ if (process.env.REALTIME_BUS !== 'off' && !process.env.NODE_TEST_CONTEXT && proc
 // Resolve authenticated user globally on every API request
 app.use('/api/', resolveAuth, requireAuthentication);
 
-// Publish realtime events for every successful mutation
+// Publish realtime events & record user/customer activity for every successful mutation
 app.use('/api', realtimePublisher);
+app.use('/api', activityTrackerMiddleware);
 
 // ─── Expense receipts (private Supabase Storage → short-lived signed URL) ───
 app.get('/api/receipts/*', async (req, res) => {
@@ -221,6 +224,7 @@ app.use('/api/settlements', settlementsRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/dashboard', dashboardRouter);
 app.use('/api/settings', settingsRouter);
+app.use('/api/admin', adminRouter);
 
 // ─── 404 Handler ──────────────────────────────────────────────────────────────
 app.use((_req, res) => {

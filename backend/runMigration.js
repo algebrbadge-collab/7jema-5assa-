@@ -28,6 +28,14 @@ async function run() {
     await client.query(sql);
     console.log('Migration 002 applied successfully!');
 
+    const sql007Path = path.resolve('../database/migrations/007_super_admin_monitoring_and_bans.sql');
+    if (fs.existsSync(sql007Path)) {
+      const sql007 = fs.readFileSync(sql007Path, 'utf8');
+      console.log('Running 007_super_admin_monitoring_and_bans.sql...');
+      await client.query(sql007);
+      console.log('Migration 007 applied successfully!');
+    }
+
     // Hash passwords and PINs
     const ownerPwHash = await bcrypt.hash('Owner123!', 10);
     const barberPwHash = await bcrypt.hash('Barber123!', 10);
@@ -42,7 +50,7 @@ async function run() {
     `, [pinHash]);
     console.log('Flagship shop PIN updated to 1234 (hashed).');
 
-    // Seed Demo Users
+    // Seed Demo Users (Super Admin is created exclusively via secret signup code)
     const seedUsersSql = `
       INSERT INTO users (id, shop_id, email, password_hash, full_name, phone, role, is_verified)
       VALUES 

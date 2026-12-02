@@ -277,7 +277,9 @@ export function Register() {
                     <Mail className="h-4 w-4" />
                   </div>
                   <input
-                    type="email"
+                    type="text"
+                    inputMode="email"
+                    autoComplete="email"
                     required
                     value={custEmail}
                     onChange={(e) => setCustEmail(e.target.value)}
@@ -386,7 +388,9 @@ export function Register() {
                         <Mail className="h-4 w-4" />
                       </div>
                       <input
-                        type="email"
+                        type="text"
+                        inputMode="email"
+                        autoComplete="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}

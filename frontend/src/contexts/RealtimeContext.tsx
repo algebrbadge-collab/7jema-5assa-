@@ -43,6 +43,7 @@ const RESOURCE_QUERY_KEYS: Record<string, string[][]> = {
   settings: [['settings'], ['services']],
   invitations: [['invitations'], ['barbers']],
   shop: [['shop']],
+  admin_activity: [['admin-overview'], ['admin-accounts'], ['admin-sessions'], ['admin-activity'], ['admin-shops'], ['admin-data']],
 }
 
 const STATUS_LABELS = (): Record<string, string> => ({
@@ -87,6 +88,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
   const shopId = user?.shop_id || shop?.id || null
   const userId = user?.id || null
+  const isAdmin = user?.role === 'admin'
 
   const toggleSound = useCallback(() => {
     const next = audioManager.toggle()
@@ -169,25 +171,39 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const handleEvent = useCallback((evt: RealtimeEvent) => {
     setLastEventTime(new Date())
     setEventCount((c) => c + 1)
-    scheduleInvalidate(RESOURCE_QUERY_KEYS[evt.resource] || [[evt.resource], ['dashboard']])
+    const keys = RESOURCE_QUERY_KEYS[evt.resource] || [[evt.resource], ['dashboard']]
+    if (isAdmin) {
+      scheduleInvalidate([
+        ['admin-overview'],
+        ['admin-accounts'],
+        ['admin-sessions'],
+        ['admin-activity'],
+        ['admin-shops'],
+        ['admin-data'],
+        ...keys,
+      ], 250)
+    } else {
+      scheduleInvalidate(keys)
+    }
 
     // Legacy DOM events for components that fetch outside React Query.
     window.dispatchEvent(new CustomEvent('ajjem:realtime-change', { detail: { table: evt.resource, payload: evt } }))
     if (evt.resource === 'appointments') {
       window.dispatchEvent(new CustomEvent('ajjem:appointment-change', { detail: evt }))
     }
-    notify(evt)
-  }, [notify, scheduleInvalidate])
+    if (!isAdmin) notify(evt)
+  }, [isAdmin, notify, scheduleInvalidate])
 
   // ── Primary transport: Server-Sent Events from our own API ────────────────
   useEffect(() => {
-    if (!userId || !shopId) {
+    if (!userId || (!shopId && !isAdmin)) {
       setStatus('DISCONNECTED')
       return
     }
 
+    const streamUrl = isAdmin ? `${API_BASE_URL}/realtime/admin-stream` : `${API_BASE_URL}/realtime/stream`
     const stream = new RealtimeStream({
-      url: `${API_BASE_URL}/realtime/stream`,
+      url: streamUrl,
       getHeaders: () => {
         const token = getAuthToken()
         return {
@@ -197,6 +213,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       },
       onMessage: (msg) => {
         if (msg.event === 'change' && msg.data) handleEvent(msg.data as RealtimeEvent)
+        if (msg.event === 'shutdown' && msg.data?.reason === 'account_banned') {
+          window.dispatchEvent(new CustomEvent('ajjem:account-banned', { detail: msg.data }))
+        }
       },
       onStatus: (s, info) => {
         setStatus(mapStreamStatus(s))
@@ -220,7 +239,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       flushTimer.current = null
       pendingKeys.current.clear()
     }
-  }, [userId, shopId, handleEvent, resyncEverything])
+  }, [userId, shopId, isAdmin, handleEvent, resyncEverything])
 
   // ── Secondary transport: Supabase postgres_changes (optional) ─────────────
   // Catches writes that bypass the API (SQL console, cron jobs). Only cache

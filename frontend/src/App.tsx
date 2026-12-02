@@ -34,6 +34,7 @@ const Invitations = lazy(() => import('./pages/Invitations').then((m) => ({ defa
 const SecuritySettings = lazy(() => import('./pages/SecuritySettings').then((m) => ({ default: m.SecuritySettings })))
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 const ShareBookingLink = lazy(() => import('./pages/ShareBookingLink').then((m) => ({ default: m.ShareBookingLink })))
+const SuperAdminDashboard = lazy(() => import('./pages/admin/SuperAdminDashboard').then((m) => ({ default: m.SuperAdminDashboard })))
 
 const PageLoader = () => (
   <div className="space-y-5 animate-fade-in p-1" role="status" aria-label={tx("جاري التحميل")}>
@@ -169,6 +170,11 @@ export function App() {
                   <Route path="/invitations" element={<ProtectedRoute roles={['owner']}><Invitations /></ProtectedRoute>} />
                   <Route path="/security" element={<ProtectedRoute roles={['owner']}><SecuritySettings /></ProtectedRoute>} />
                   <Route path="/settings" element={<ProtectedRoute roles={['owner']}><Settings /></ProtectedRoute>} />
+                  <Route path="/admin" element={<ProtectedRoute roles={['admin']}><SuperAdminDashboard initialTab="overview" /></ProtectedRoute>} />
+                  <Route path="/admin/accounts" element={<ProtectedRoute roles={['admin']}><SuperAdminDashboard initialTab="accounts" /></ProtectedRoute>} />
+                  <Route path="/admin/sessions" element={<ProtectedRoute roles={['admin']}><SuperAdminDashboard initialTab="sessions" /></ProtectedRoute>} />
+                  <Route path="/admin/activity" element={<ProtectedRoute roles={['admin']}><SuperAdminDashboard initialTab="activity" /></ProtectedRoute>} />
+                  <Route path="/admin/data" element={<ProtectedRoute roles={['admin']}><SuperAdminDashboard initialTab="data" /></ProtectedRoute>} />
                 </Route>
 
                 {/* Fallback */}

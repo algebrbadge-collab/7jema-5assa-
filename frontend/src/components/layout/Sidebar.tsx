@@ -18,6 +18,10 @@ import {
   ShieldCheck,
   LogOut,
   Share2,
+  ShieldAlert,
+  Activity,
+  Database,
+  Radio,
 } from 'lucide-react'
 import { cn, getLocalizedName } from '../../lib/utils'
 import { useAuth } from '../../contexts/AuthContext'
@@ -42,7 +46,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
     shortcut: string
   }> = []
 
-  if (user?.role === 'customer') {
+  if (user?.role === 'admin') {
+    navItems = [
+      { to: '/dashboard', label: tx('مركز القيادة'), icon: ShieldAlert, shortcut: 'D' },
+      { to: '/admin/accounts', label: tx('الحسابات والحظر'), icon: Users, shortcut: 'U' },
+      { to: '/admin/sessions', label: tx('الدخول والخروج'), icon: Radio, shortcut: 'S' },
+      { to: '/admin/activity', label: tx('نشاط الزبائن والسجلات'), icon: Activity, shortcut: 'L' },
+      { to: '/admin/data', label: tx('الصالونات والبيانات'), icon: Database, shortcut: 'P' },
+    ]
+  } else if (user?.role === 'customer') {
     navItems = [
       { to: '/dashboard', label: t('myAccount'), icon: LayoutDashboard, shortcut: 'D' },
       { to: '/book', label: t('newBooking'), icon: Scissors, shortcut: 'B' },
@@ -83,7 +95,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
   }
 
   const roleLabel =
-    user?.role === 'owner' ? t('owner') : user?.role === 'barber' ? t('barber') : t('customer')
+    user?.role === 'admin'
+      ? tx('المدير العام')
+      : user?.role === 'owner'
+      ? t('owner')
+      : user?.role === 'barber'
+      ? t('barber')
+      : t('customer')
 
   return (
     <aside
@@ -106,9 +124,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
         {!collapsed && (
           <div className="overflow-hidden">
             <h1 className="text-white font-bold text-base leading-tight truncate">
-              {getLocalizedName(shop) || 'Barber Craft'}
+              {user?.role === 'admin' ? tx('إدارة المنصة') : getLocalizedName(shop) || 'Barber Craft'}
             </h1>
-            <p className="text-slate-500 text-[11px] truncate">{tx("إدارة ومحاسبة الحلاقة")}</p>
+            <p className="text-slate-500 text-[11px] truncate">
+              {user?.role === 'admin' ? tx('لوحة المدير العام الشاملة') : tx("إدارة ومحاسبة الحلاقة")}
+            </p>
           </div>
         )}
       </div>

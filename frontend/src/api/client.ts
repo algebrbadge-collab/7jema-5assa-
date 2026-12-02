@@ -95,6 +95,12 @@ apiClient.interceptors.response.use(
         window.dispatchEvent(new CustomEvent('barbercraft:require_pin', { detail: { error: message } }))
         return Promise.reject({ message, status: 403, requirePin: true })
       }
+      if (status === 403 && data?.banned) {
+        clearAuthToken()
+        toast.error(message, { id: TOAST_IDS.session, duration: 6000 })
+        window.dispatchEvent(new CustomEvent('ajjem:account-banned', { detail: data }))
+        return Promise.reject({ message, status: 403, banned: true, banReason: data?.ban_reason, bannedUntil: data?.banned_until })
+      }
       if (status === 401) {
         const hadToken = Boolean(getAuthToken())
         clearAuthToken()

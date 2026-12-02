@@ -7,9 +7,12 @@ export interface AuthUser {
   email: string
   full_name: string
   phone?: string
-  role: 'owner' | 'barber' | 'customer'
+  role: 'owner' | 'barber' | 'customer' | 'admin'
   shop_id: string | null
   barber_id?: string | null
+  is_banned?: boolean
+  ban_reason?: string | null
+  banned_until?: string | null
 }
 
 export interface AuthShop {
@@ -33,6 +36,7 @@ interface AuthContextType {
   isOwner: boolean
   isBarber: boolean
   isCustomer: boolean
+  isAdmin: boolean
   loading: boolean
   login: (email: string, password: string) => Promise<{ user: AuthUser; shop: AuthShop | null }>
   logout: () => void
@@ -131,11 +135,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { refreshMe() }, [refreshMe])
 
-  // Any API call that comes back 401 ends the session everywhere in the app.
+  // Any API call that comes back 401 or banned 403 ends the session everywhere in the app.
   useEffect(() => {
     const onExpired = () => clearLocalSession()
     window.addEventListener('ajjem:session-expired', onExpired)
-    return () => window.removeEventListener('ajjem:session-expired', onExpired)
+    window.addEventListener('ajjem:account-banned', onExpired)
+    return () => {
+      window.removeEventListener('ajjem:session-expired', onExpired)
+      window.removeEventListener('ajjem:account-banned', onExpired)
+    }
   }, [clearLocalSession])
 
   // Keep multiple tabs in sync (login / logout in another tab).
@@ -173,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isOwner: user?.role === 'owner',
     isBarber: user?.role === 'barber',
     isCustomer: user?.role === 'customer',
+    isAdmin: user?.role === 'admin',
     loading,
     login, logout, refreshMe, setAuth,
   }), [user, shop, token, loading, login, logout, refreshMe, setAuth])

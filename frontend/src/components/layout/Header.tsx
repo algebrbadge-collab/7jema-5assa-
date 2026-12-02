@@ -25,6 +25,15 @@ const pageTitleKeys: Record<string, Parameters<ReturnType<typeof useLocale>['t']
   '/settings': 'settings',
 }
 
+const adminPageTitles: Record<string, string> = {
+  '/dashboard': 'مركز القيادة — المدير العام',
+  '/admin': 'مركز القيادة — المدير العام',
+  '/admin/accounts': 'إدارة الحسابات والحظر',
+  '/admin/sessions': 'مراقبة الدخول والخروج والجلسات',
+  '/admin/activity': 'سجل نشاط الزبائن والمستخدمين',
+  '/admin/data': 'الصالونات وكافة بيانات المنصة',
+}
+
 interface HeaderProps {
   onOpenMobileMenu?: () => void
 }
@@ -92,11 +101,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
   const location = useLocation()
   const queryClient = useQueryClient()
   const isFetching = useIsFetching()
-  const { user, isOwner } = useAuth()
+  const { user, isOwner, isAdmin } = useAuth()
   const { locale, options, setLocale, t } = useLocale()
   const { status, soundEnabled, toggleSound, reconnect, lastEventTime, retryInMs } = useRealtime()
   const now = useNow(1000)
-  const title = t(pageTitleKeys[location.pathname] || 'dashboard')
+  const title = isAdmin && adminPageTitles[location.pathname]
+    ? tx(adminPageTitles[location.pathname])
+    : t(pageTitleKeys[location.pathname] || 'dashboard')
   const style = statusStyles()[status]
   const isLive = status === 'CONNECTED'
 
@@ -206,9 +217,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
           <RefreshCw className={cn('w-4 h-4', isFetching > 0 && 'animate-spin')} />
         </button>
 
-        <Link to="/appointments" className="icon-btn hidden sm:inline-flex" title={tx("الحجوزات")} aria-label={tx("الانتقال إلى الحجوزات")}>
-          <CalendarDays className="w-4 h-4" />
-        </Link>
+        {!isAdmin && (
+          <Link to="/appointments" className="icon-btn hidden sm:inline-flex" title={tx("الحجوزات")} aria-label={tx("الانتقال إلى الحجوزات")}>
+            <CalendarDays className="w-4 h-4" />
+          </Link>
+        )}
 
         <HelpMenu />
 

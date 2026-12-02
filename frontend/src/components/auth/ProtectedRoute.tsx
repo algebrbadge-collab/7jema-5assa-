@@ -5,7 +5,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { tx } from '../../i18n'
 interface Props {
   children: React.ReactNode
-  roles?: Array<'owner' | 'barber' | 'customer'>
+  roles?: Array<'owner' | 'barber' | 'customer' | 'admin'>
   redirectTo?: string
 }
 

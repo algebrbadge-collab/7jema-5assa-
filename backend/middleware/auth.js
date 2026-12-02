@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { createHash, randomUUID, timingSafeEqual } from 'crypto';
 import supabase from '../config/supabase.js';
+import { isMissingSchemaError, touchSessionActivity } from '../utils/activityLogger.js';
 
 export const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_ISSUER = 'ajjem-api';
@@ -63,6 +64,38 @@ export async function createSession(user, req) {
   return token;
 }
 
+export function isUserCurrentlyBanned(user) {
+  if (!user || !user.is_banned) return false;
+  if (user.banned_until) {
+    const untilMs = new Date(user.banned_until).getTime();
+    if (Number.isFinite(untilMs) && untilMs <= Date.now()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function fetchAuthUser(userId) {
+  const extendedCols = 'id, email, full_name, phone, role, shop_id, barber_id, is_verified, is_banned, banned_at, banned_until, ban_reason';
+  const baseCols = 'id, email, full_name, phone, role, shop_id, barber_id, is_verified';
+
+  let { data: user, error: userError } = await supabase
+    .from('users')
+    .select(extendedCols)
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (userError && isMissingSchemaError(userError)) {
+    ({ data: user, error: userError } = await supabase
+      .from('users')
+      .select(baseCols)
+      .eq('id', userId)
+      .maybeSingle());
+  }
+
+  return { user, userError };
+}
+
 async function attachSession(req, token) {
   const decoded = verifyToken(token);
   if (!decoded.id || !decoded.sid) {
@@ -91,11 +124,7 @@ async function attachSession(req, token) {
     throw error;
   }
 
-  const { data: user, error: userError } = await supabase
-    .from('users')
-    .select('id, email, full_name, phone, role, shop_id, barber_id, is_verified')
-    .eq('id', decoded.id)
-    .maybeSingle();
+  const { user, userError } = await fetchAuthUser(decoded.id);
   if (userError) {
     userError.status = 503;
     throw userError;
@@ -106,9 +135,36 @@ async function attachSession(req, token) {
     throw error;
   }
 
+  if (isUserCurrentlyBanned(user)) {
+    const error = new Error(
+      user.ban_reason
+        ? `تم حظر هذا الحساب: ${user.ban_reason}`
+        : 'تم حظر هذا الحساب من قبل إدارة المنصة'
+    );
+    error.status = 403;
+    error.code = 'ACCOUNT_BANNED';
+    error.ban_reason = user.ban_reason || null;
+    error.banned_until = user.banned_until || null;
+    throw error;
+  }
+
+  // Auto-lift expired temporary bans
+  if (user.is_banned && user.banned_until && new Date(user.banned_until).getTime() <= Date.now()) {
+    user.is_banned = false;
+    void supabase
+      .from('users')
+      .update({ is_banned: false, banned_at: null, banned_until: null, ban_reason: null, banned_by: null })
+      .eq('id', user.id);
+  }
+
   req.user = user;
   req.session = session;
   req.authToken = token;
+
+  touchSessionActivity(user.id, session.id, {
+    ipAddress: req?.ip,
+    userAgent: req?.headers?.['user-agent'],
+  });
 }
 
 // ─── Global Auth Resolver Middleware ─────────────────────────────────────────
@@ -122,6 +178,15 @@ export async function resolveAuth(req, res, next) {
     } catch (error) {
       req.user = null;
       req.session = null;
+      if (error.code === 'ACCOUNT_BANNED') {
+        return res.status(403).json({
+          success: false,
+          banned: true,
+          ban_reason: error.ban_reason,
+          banned_until: error.banned_until,
+          error: error.message,
+        });
+      }
       if (error.status === 503) {
         return res.status(503).json({ success: false, error: 'تعذر التحقق من الجلسة حالياً' });
       }
@@ -143,6 +208,15 @@ export async function authenticate(req, res, next) {
     await attachSession(req, token);
     return next();
   } catch (err) {
+    if (err.code === 'ACCOUNT_BANNED') {
+      return res.status(403).json({
+        success: false,
+        banned: true,
+        ban_reason: err.ban_reason,
+        banned_until: err.banned_until,
+        error: err.message,
+      });
+    }
     if (err.status === 503) {
       return res.status(503).json({ success: false, error: 'تعذر التحقق من الجلسة حالياً' });
     }

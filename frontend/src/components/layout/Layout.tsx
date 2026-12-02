@@ -20,10 +20,15 @@ import {
   Share2,
   X,
   ExternalLink,
+  ShieldAlert,
+  Activity,
+  Database,
+  Radio,
 } from 'lucide-react'
 import { cn, getLocalizedName } from '../../lib/utils'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
+import { API_BASE_URL, CLIENT_ID, apiClient, getAuthToken } from '../../api/client'
 
 import { tx } from '../../i18n'
 export const Layout: React.FC = () => {
@@ -31,7 +36,7 @@ export const Layout: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, shop, logout, isOwner, isBarber } = useAuth()
+  const { user, shop, logout, isOwner, isBarber, isAdmin } = useAuth()
   const { direction, t } = useLocale()
 
   // Close mobile menu on route change
@@ -39,22 +44,72 @@ export const Layout: React.FC = () => {
     setMobileMenuOpen(false)
   }, [location.pathname])
 
+  // Enter / Exit & Page Activity Telemetry for customers, barbers, and owners
+  useEffect(() => {
+    if (!user?.id || user.role === 'admin') return
+    void apiClient.post('/auth/activity', {
+      type: 'page_view',
+      path: location.pathname,
+      title: document.title,
+    }, { headers: { 'x-silent-errors': '1' } }).catch(() => undefined)
+  }, [user?.id, user?.role, location.pathname])
+
+  useEffect(() => {
+    if (!user?.id || user.role === 'admin') return
+    const interval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      void apiClient.post('/auth/activity', {
+        type: 'heartbeat',
+        path: location.pathname,
+      }, { headers: { 'x-silent-errors': '1' } }).catch(() => undefined)
+    }, 60_000)
+
+    const onPageHide = () => {
+      const tk = getAuthToken()
+      if (!tk) return
+      void fetch(`${API_BASE_URL}/auth/activity`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tk}`,
+          'x-client-id': CLIENT_ID,
+        },
+        body: JSON.stringify({ type: 'page_exit', path: location.pathname }),
+        keepalive: true,
+      }).catch(() => undefined)
+    }
+
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('pagehide', onPageHide)
+    }
+  }, [user?.id, user?.role, location.pathname])
+
   // Keyboard shortcuts
   useEffect(() => {
-    const shortcuts: Record<string, string> = {
-      d: '/dashboard',
-      a: '/appointments',
-      l: '/share',
-      t: '/transactions',
-      q: '/quick-entry',
-      b: '/barbers',
-      e: '/expenses',
-      s: '/settlements',
-      r: '/reports',
-      i: '/invitations',
-      k: '/security',
-      g: '/settings',
-    }
+    const shortcuts: Record<string, string> = isAdmin
+      ? {
+          d: '/dashboard',
+          u: '/admin/accounts',
+          s: '/admin/sessions',
+          l: '/admin/activity',
+          p: '/admin/data',
+        }
+      : {
+          d: '/dashboard',
+          a: '/appointments',
+          l: '/share',
+          t: '/transactions',
+          q: '/quick-entry',
+          b: '/barbers',
+          e: '/expenses',
+          s: '/settlements',
+          r: '/reports',
+          i: '/invitations',
+          k: '/security',
+          g: '/settings',
+        }
 
     const handler = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
@@ -74,10 +129,18 @@ export const Layout: React.FC = () => {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [navigate])
+  }, [navigate, isAdmin])
 
   // Mobile Bottom Navigation Bar items
-  const mobileNav = isOwner
+  const mobileNav = isAdmin
+    ? [
+        { to: '/dashboard', label: tx('القيادة'), icon: ShieldAlert },
+        { to: '/admin/accounts', label: tx('الحسابات'), icon: Users },
+        { to: '/admin/sessions', label: tx('الدخول'), icon: Radio, isCenter: true },
+        { to: '/admin/activity', label: tx('النشاط'), icon: Activity },
+        { to: '/admin/data', label: tx('البيانات'), icon: Database },
+      ]
+    : isOwner
     ? [
         { to: '/dashboard', label: t('dashboard'), icon: LayoutDashboard },
         { to: '/appointments', label: t('appointments'), icon: Calendar },
@@ -100,7 +163,15 @@ export const Layout: React.FC = () => {
       ]
 
   // Full Drawer Menu items
-  const drawerItems = user?.role === 'customer'
+  const drawerItems = user?.role === 'admin'
+    ? [
+        { to: '/dashboard', label: tx('مركز القيادة'), icon: ShieldAlert },
+        { to: '/admin/accounts', label: tx('الحسابات والحظر'), icon: Users },
+        { to: '/admin/sessions', label: tx('الدخول والخروج'), icon: Radio },
+        { to: '/admin/activity', label: tx('نشاط الزبائن والسجلات'), icon: Activity },
+        { to: '/admin/data', label: tx('الصالونات والبيانات'), icon: Database },
+      ]
+    : user?.role === 'customer'
     ? [
         { to: '/dashboard', label: t('myAccount'), icon: LayoutDashboard },
         { to: '/book', label: t('newBooking'), icon: Scissors },
@@ -139,7 +210,13 @@ export const Layout: React.FC = () => {
   }
 
   const roleLabel =
-    user?.role === 'owner' ? t('owner') : user?.role === 'barber' ? t('barber') : t('customer')
+    user?.role === 'admin'
+      ? tx('المدير العام')
+      : user?.role === 'owner'
+      ? t('owner')
+      : user?.role === 'barber'
+      ? t('barber')
+      : t('customer')
 
   return (
     <div className="min-h-screen flex" dir={direction}>

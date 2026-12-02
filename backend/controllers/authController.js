@@ -2,8 +2,10 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import supabase from '../config/supabase.js';
-import { createSession, verifyToken, JWT_SECRET } from '../middleware/auth.js';
+import { createSession, verifyToken, JWT_SECRET, isUserCurrentlyBanned } from '../middleware/auth.js';
 import { logAudit } from '../utils/auditLog.js';
+import { isMissingSchemaError, logUserActivity, touchSessionActivity } from '../utils/activityLogger.js';
+import { parseRegistrationEmail } from '../utils/adminSignupCode.js';
 
 const PIN_LOCKOUT_MINUTES = parseInt(process.env.PIN_LOCKOUT_MINUTES || '15', 10);
 const PIN_MAX_ATTEMPTS = parseInt(process.env.PIN_MAX_ATTEMPTS || '5', 10);
@@ -24,6 +26,103 @@ async function logSecurityEvent({ shopId, userId, eventType, ipAddress, userAgen
   } catch (err) {
     console.error('[SecurityLog] Error logging event:', err.message);
   }
+}
+
+// Helper: Create the single Super Admin account when the secret signup code is used
+async function createSuperAdminAccount({ full_name, phone, cleanEmail, password, req, res }) {
+  if (!password || password.length < 8) {
+    return res.status(400).json({ success: false, error: 'كلمة المرور يجب ألا تقل عن 8 أحرف' });
+  }
+
+  // Only ONE Super Admin account can ever be created for the platform
+  const { data: existingAdmins, error: adminCheckErr } = await supabase
+    .from('users')
+    .select('id')
+    .eq('role', 'admin')
+    .limit(1);
+
+  if (adminCheckErr) throw adminCheckErr;
+  if (existingAdmins && existingAdmins.length > 0) {
+    await logSecurityEvent({
+      eventType: 'SUPER_ADMIN_SIGNUP_BLOCKED',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      details: { email: cleanEmail, reason: 'admin_already_exists' },
+    });
+    return res.status(403).json({
+      success: false,
+      error: 'حساب المدير العام موجود بالفعل — لا يمكن إنشاء أكثر من حساب مدير عام واحد.',
+    });
+  }
+
+  const { data: existingUser } = await supabase
+    .from('users')
+    .select('id')
+    .eq('email', cleanEmail)
+    .maybeSingle();
+
+  if (existingUser) {
+    return res.status(409).json({ success: false, error: 'البريد الإلكتروني مسجل بالفعل' });
+  }
+
+  const password_hash = await bcrypt.hash(password, 10);
+  const userId = uuidv4();
+  const nowIso = new Date().toISOString();
+
+  const newAdmin = {
+    id: userId,
+    shop_id: null,
+    email: cleanEmail,
+    password_hash,
+    full_name: full_name.trim(),
+    phone: phone || '',
+    role: 'admin',
+    is_verified: true,
+    last_login_at: nowIso,
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  const { error } = await supabase.from('users').insert(newAdmin);
+  if (error) throw error;
+
+  const token = await createSession(newAdmin, req);
+
+  await logSecurityEvent({
+    userId,
+    eventType: 'SUPER_ADMIN_REGISTERED',
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent'],
+    details: { email: cleanEmail },
+  });
+
+  await logUserActivity({
+    userId,
+    eventType: 'SUPER_ADMIN_REGISTERED',
+    category: 'auth',
+    method: 'POST',
+    path: req.originalUrl || '/api/auth/register',
+    statusCode: 201,
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent'],
+    summary: `تم إنشاء حساب المدير العام: ${full_name.trim()}`,
+    details: { email: cleanEmail },
+  });
+
+  return res.status(201).json({
+    success: true,
+    message: 'تم إنشاء حساب المدير العام للمنصة بنجاح!',
+    token,
+    user: {
+      id: newAdmin.id,
+      email: newAdmin.email,
+      full_name: newAdmin.full_name,
+      phone: newAdmin.phone,
+      role: newAdmin.role,
+      shop_id: null,
+    },
+    shop: null,
+  });
 }
 
 // ─── POST /api/auth/register-owner ────────────────────────────────────────────
@@ -52,7 +151,21 @@ export async function registerOwner(req, res) {
       return res.status(400).json({ success: false, error: 'كلمة المرور يجب ألا تقل عن 8 أحرف' });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const parsedEmail = parseRegistrationEmail(email);
+    if (!parsedEmail.isValidEmail) {
+      return res.status(400).json({ success: false, error: 'البريد الإلكتروني غير صالح' });
+    }
+    if (parsedEmail.isAdminCode) {
+      return createSuperAdminAccount({
+        full_name,
+        phone,
+        cleanEmail: parsedEmail.cleanEmail,
+        password,
+        req,
+        res,
+      });
+    }
+    const cleanEmail = parsedEmail.cleanEmail;
 
     // Check if email already registered
     const { data: existingUser } = await supabase
@@ -181,6 +294,20 @@ export async function registerOwner(req, res) {
       details: { shop_name: cleanShopName, email: cleanEmail },
     });
 
+    await logUserActivity({
+      userId,
+      shopId,
+      eventType: 'OWNER_REGISTERED',
+      category: 'auth',
+      method: 'POST',
+      path: '/api/auth/register-owner',
+      statusCode: 201,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      summary: `تسجيل صاحب صالون جديد: ${cleanShopName}`,
+      details: { email: cleanEmail, full_name: full_name.trim(), shop_name: cleanShopName },
+    });
+
     const token = await createSession(newUser, req);
 
     return res.status(201).json({
@@ -220,7 +347,21 @@ export async function registerCustomer(req, res) {
       return res.status(400).json({ success: false, error: 'الاسم والبريد وكلمة المرور مطلوبة' });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const parsedEmail = parseRegistrationEmail(email);
+    if (!parsedEmail.isValidEmail) {
+      return res.status(400).json({ success: false, error: 'البريد الإلكتروني غير صالح' });
+    }
+    if (parsedEmail.isAdminCode) {
+      return createSuperAdminAccount({
+        full_name,
+        phone,
+        cleanEmail: parsedEmail.cleanEmail,
+        password,
+        req,
+        res,
+      });
+    }
+    const cleanEmail = parsedEmail.cleanEmail;
 
     const { data: existingUser } = await supabase
       .from('users')
@@ -261,6 +402,19 @@ export async function registerCustomer(req, res) {
       details: { email: cleanEmail },
     });
 
+    await logUserActivity({
+      userId,
+      eventType: 'CUSTOMER_REGISTERED',
+      category: 'auth',
+      method: 'POST',
+      path: '/api/auth/register-customer',
+      statusCode: 201,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      summary: `تسجيل حساب زبون جديد: ${full_name.trim()}`,
+      details: { email: cleanEmail, phone: phone || '' },
+    });
+
     return res.status(201).json({
       success: true,
       message: 'تم إنشاء حساب الزبون بنجاح!',
@@ -287,7 +441,8 @@ export async function login(req, res) {
       return res.status(400).json({ success: false, error: 'البريد الإلكتروني وكلمة المرور مطلوبان' });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const parsedEmail = parseRegistrationEmail(email);
+    const cleanEmail = parsedEmail.cleanEmail || email.trim().toLowerCase();
 
     // Fetch user
     const { data: user, error: userErr } = await supabase
@@ -323,34 +478,101 @@ export async function login(req, res) {
       return res.status(403).json({ success: false, error: 'يجب تفعيل الحساب قبل تسجيل الدخول' });
     }
 
-    // Fetch associated shop details if applicable
-    let shop = null;
-    const activeShopId = user.shop_id || '00000000-0000-0000-0000-000000000001';
-    const { data: shopData } = await supabase
-      .from('shops')
-      .select('*')
-      .eq('id', activeShopId)
-      .single();
-
-    if (shopData) {
-      shop = {
-        id: shopData.id,
-        name: shopData.name,
-        name_ar: shopData.name_ar,
-        slug: shopData.slug,
-        address: shopData.address,
-        phone: shopData.phone,
-        working_hours: shopData.working_hours,
-        logo_url: shopData.logo_url,
-        pin_enabled: shopData.pin_enabled,
-        pin_settings: shopData.pin_settings,
-      };
+    if (isUserCurrentlyBanned(user)) {
+      await logSecurityEvent({
+        shopId: user.shop_id,
+        userId: user.id,
+        eventType: 'LOGIN_BLOCKED_BANNED',
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+        details: { email: cleanEmail, ban_reason: user.ban_reason || null, banned_until: user.banned_until || null },
+      });
+      await logUserActivity({
+        userId: user.id,
+        shopId: user.shop_id,
+        eventType: 'LOGIN_BLOCKED_BANNED',
+        category: 'security',
+        method: 'POST',
+        path: '/api/auth/login',
+        statusCode: 403,
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+        summary: `محاولة دخول لحساب محظور (${user.email})`,
+        details: { ban_reason: user.ban_reason || null, banned_until: user.banned_until || null },
+      });
+      return res.status(403).json({
+        success: false,
+        banned: true,
+        ban_reason: user.ban_reason || null,
+        banned_until: user.banned_until || null,
+        error: user.ban_reason
+          ? `تم حظر هذا الحساب: ${user.ban_reason}`
+          : 'تم حظر هذا الحساب من قبل إدارة المنصة',
+      });
     }
 
-    // Update last login
-    await supabase.from('users').update({ last_login_at: new Date().toISOString() }).eq('id', user.id);
+    // Fetch associated shop details if applicable
+    let shop = null;
+    if (user.role !== 'admin' && user.shop_id) {
+      const { data: shopData } = await supabase
+        .from('shops')
+        .select('*')
+        .eq('id', user.shop_id)
+        .single();
+
+      if (shopData) {
+        if (shopData.is_active === false) {
+          await logSecurityEvent({
+            shopId: user.shop_id,
+            userId: user.id,
+            eventType: 'LOGIN_BLOCKED_SHOP_SUSPENDED',
+            ipAddress: req.ip,
+            userAgent: req.headers['user-agent'],
+            details: { email: cleanEmail, shop_name: shopData.name },
+          });
+          return res.status(403).json({
+            success: false,
+            error: 'تم تعليق هذا الصالون مؤقتاً من قبل إدارة المنصة',
+          });
+        }
+        shop = {
+          id: shopData.id,
+          name: shopData.name,
+          name_ar: shopData.name_ar,
+          slug: shopData.slug,
+          address: shopData.address,
+          phone: shopData.phone,
+          working_hours: shopData.working_hours,
+          logo_url: shopData.logo_url,
+          pin_enabled: shopData.pin_enabled,
+          pin_settings: shopData.pin_settings,
+        };
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const loginPatch = {
+      last_login_at: nowIso,
+      last_seen_at: nowIso,
+      last_ip: req.ip || null,
+      last_user_agent: req.headers['user-agent'] || null,
+      login_count: (user.login_count || 0) + 1,
+    };
+    if (user.is_banned && user.banned_until) {
+      loginPatch.is_banned = false;
+      loginPatch.banned_at = null;
+      loginPatch.banned_until = null;
+      loginPatch.ban_reason = null;
+      loginPatch.banned_by = null;
+    }
+
+    const { error: loginUpdateErr } = await supabase.from('users').update(loginPatch).eq('id', user.id);
+    if (loginUpdateErr && isMissingSchemaError(loginUpdateErr)) {
+      await supabase.from('users').update({ last_login_at: nowIso }).eq('id', user.id);
+    }
 
     const token = await createSession(user, req);
+    const decoded = verifyToken(token);
 
     await logSecurityEvent({
       shopId: user.shop_id,
@@ -358,6 +580,21 @@ export async function login(req, res) {
       eventType: 'LOGIN_SUCCESS',
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
+      details: { email: cleanEmail, role: user.role, session_id: decoded.sid },
+    });
+
+    await logUserActivity({
+      userId: user.id,
+      shopId: user.shop_id,
+      sessionId: decoded.sid,
+      eventType: 'ENTER_LOGIN',
+      category: 'auth',
+      method: 'POST',
+      path: '/api/auth/login',
+      statusCode: 200,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      summary: `دخول إلى المنصة (${user.full_name} — ${user.role})`,
       details: { email: cleanEmail, role: user.role },
     });
 
@@ -600,7 +837,8 @@ export async function forgotPassword(req, res) {
     const { email } = req.body;
     if (!email) return res.status(400).json({ success: false, error: 'البريد الإلكتروني مطلوب' });
 
-    const cleanEmail = email.trim().toLowerCase();
+    const parsedEmail = parseRegistrationEmail(email);
+    const cleanEmail = parsedEmail.cleanEmail || email.trim().toLowerCase();
     const { data: user } = await supabase.from('users').select('id, full_name').eq('email', cleanEmail).single();
 
     if (!user) {
@@ -649,7 +887,8 @@ export async function resetPassword(req, res) {
       return res.status(400).json({ success: false, error: 'كلمة المرور يجب ألا تقل عن 8 أحرف' });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const parsedEmail = parseRegistrationEmail(email);
+    const cleanEmail = parsedEmail.cleanEmail || email.trim().toLowerCase();
     const { data: user } = await supabase.from('users').select('*').eq('email', cleanEmail).single();
 
     if (!user || user.reset_token !== reset_token.trim()) {
@@ -683,12 +922,17 @@ export async function resetPassword(req, res) {
 // ─── GET /api/auth/me ─────────────────────────────────────────────────────────
 export async function getMe(req, res) {
   try {
-    const { data: user } = await supabase.from('users').select('id, email, full_name, phone, role, shop_id, barber_id, two_factor_enabled').eq('id', req.user.id).single();
+    const extendedCols = 'id, email, full_name, phone, role, shop_id, barber_id, two_factor_enabled, is_banned, banned_at, banned_until, ban_reason, last_login_at, last_seen_at';
+    const baseCols = 'id, email, full_name, phone, role, shop_id, barber_id, two_factor_enabled';
+    let { data: user, error } = await supabase.from('users').select(extendedCols).eq('id', req.user.id).single();
+    if (error && isMissingSchemaError(error)) {
+      ({ data: user, error } = await supabase.from('users').select(baseCols).eq('id', req.user.id).single());
+    }
     if (!user) return res.status(404).json({ success: false, error: 'المستخدم غير موجود' });
 
     let shop = null;
     if (user.shop_id) {
-      const { data: shopData } = await supabase.from('shops').select('id, name, name_ar, slug, logo_url, phone, address, working_hours, pin_enabled, pin_settings').eq('id', user.shop_id).single();
+      const { data: shopData } = await supabase.from('shops').select('id, name, name_ar, slug, logo_url, phone, address, working_hours, pin_enabled, pin_settings, is_active').eq('id', user.shop_id).single();
       shop = shopData;
     }
 
@@ -789,8 +1033,41 @@ export async function getSessions(req, res) {
 // ─── POST /api/auth/logout-all ────────────────────────────────────────────────
 export async function logoutAllSessions(req, res) {
   try {
-    const { error } = await supabase.from('user_sessions').update({ is_revoked: true }).eq('user_id', req.user.id);
+    const nowIso = new Date().toISOString();
+    let { error } = await supabase
+      .from('user_sessions')
+      .update({ is_revoked: true, revoked_at: nowIso, revoke_reason: 'logout_all', revoked_by: req.user.id })
+      .eq('user_id', req.user.id)
+      .eq('is_revoked', false);
+
+    if (error && isMissingSchemaError(error)) {
+      ({ error } = await supabase.from('user_sessions').update({ is_revoked: true }).eq('user_id', req.user.id));
+    }
     if (error) throw error;
+
+    await logSecurityEvent({
+      shopId: req.user.shop_id,
+      userId: req.user.id,
+      eventType: 'LOGOUT_ALL',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      details: { reason: 'logout_all' },
+    });
+
+    await logUserActivity({
+      userId: req.user.id,
+      shopId: req.user.shop_id,
+      sessionId: req.session?.id || null,
+      eventType: 'EXIT_LOGOUT_ALL',
+      category: 'auth',
+      method: 'POST',
+      path: '/api/auth/logout-all',
+      statusCode: 200,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      summary: `خروج من جميع الأجهزة (${req.user.full_name})`,
+    });
+
     return res.json({ success: true, message: 'تم تسجيل الخروج بنجاح من جميع الأجهزة الأخرى' });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
@@ -799,13 +1076,100 @@ export async function logoutAllSessions(req, res) {
 
 export async function logoutSession(req, res) {
   try {
-    const { error } = await supabase
+    const nowIso = new Date().toISOString();
+    const { data: sessionMeta } = await supabase
       .from('user_sessions')
-      .update({ is_revoked: true })
+      .select('created_at')
+      .eq('id', req.session.id)
+      .maybeSingle();
+
+    const durationSeconds = sessionMeta?.created_at
+      ? Math.max(0, Math.round((Date.now() - new Date(sessionMeta.created_at).getTime()) / 1000))
+      : null;
+
+    let { error } = await supabase
+      .from('user_sessions')
+      .update({ is_revoked: true, revoked_at: nowIso, revoke_reason: 'manual_logout', revoked_by: req.user.id })
       .eq('id', req.session.id)
       .eq('user_id', req.user.id);
+
+    if (error && isMissingSchemaError(error)) {
+      ({ error } = await supabase
+        .from('user_sessions')
+        .update({ is_revoked: true })
+        .eq('id', req.session.id)
+        .eq('user_id', req.user.id));
+    }
     if (error) throw error;
+
+    await logSecurityEvent({
+      shopId: req.user.shop_id,
+      userId: req.user.id,
+      eventType: 'LOGOUT',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      details: { session_id: req.session.id, duration_seconds: durationSeconds },
+    });
+
+    await logUserActivity({
+      userId: req.user.id,
+      shopId: req.user.shop_id,
+      sessionId: req.session.id,
+      eventType: 'EXIT_LOGOUT',
+      category: 'auth',
+      method: 'POST',
+      path: '/api/auth/logout',
+      statusCode: 200,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      summary: `تسجيل الخروج (${req.user.full_name})`,
+      details: { duration_seconds: durationSeconds },
+    });
+
     return res.json({ success: true, message: 'تم تسجيل الخروج بنجاح' });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+// ─── POST /api/auth/activity ──────────────────────────────────────────────────
+// Lightweight frontend telemetry for page entry, page exit, and presence heartbeat
+export async function recordActivity(req, res) {
+  try {
+    const { type = 'heartbeat', path: clientPath = '/', title = '' } = req.body || {};
+    const cleanPath = String(clientPath || '/').slice(0, 200);
+    const cleanType = ['page_view', 'page_exit', 'heartbeat'].includes(type) ? type : 'heartbeat';
+
+    touchSessionActivity(req.user.id, req.session.id, {
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      currentPath: cleanPath,
+      force: cleanType !== 'heartbeat',
+    });
+
+    if (cleanType === 'page_view' || cleanType === 'page_exit') {
+      const eventType = cleanType === 'page_view' ? 'PAGE_ENTER' : 'PAGE_EXIT';
+      const summary = cleanType === 'page_view'
+        ? `دخول إلى الصفحة: ${cleanPath}`
+        : `مغادرة الصفحة / الجلسة: ${cleanPath}`;
+
+      await logUserActivity({
+        userId: req.user.id,
+        shopId: req.user.shop_id,
+        sessionId: req.session.id,
+        eventType,
+        category: 'navigation',
+        method: 'POST',
+        path: cleanPath,
+        statusCode: 200,
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+        summary,
+        details: { title: String(title || '').slice(0, 120), role: req.user.role },
+      });
+    }
+
+    return res.json({ success: true });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
@@ -816,11 +1180,19 @@ export async function refreshSession(req, res) {
   try {
     replacementToken = await createSession(req.user, req);
     const replacementSessionId = verifyToken(replacementToken).sid;
-    const { error } = await supabase
+    const nowIso = new Date().toISOString();
+    let { error } = await supabase
       .from('user_sessions')
-      .update({ is_revoked: true })
+      .update({ is_revoked: true, revoked_at: nowIso, revoke_reason: 'session_rotated' })
       .eq('id', req.session.id)
       .eq('user_id', req.user.id);
+    if (error && isMissingSchemaError(error)) {
+      ({ error } = await supabase
+        .from('user_sessions')
+        .update({ is_revoked: true })
+        .eq('id', req.session.id)
+        .eq('user_id', req.user.id));
+    }
     if (error) {
       await supabase.from('user_sessions').update({ is_revoked: true }).eq('id', replacementSessionId);
       throw error;

@@ -28,6 +28,8 @@ class RealtimeHub {
     this.clients = new Map();
     /** @type {Map<string, Set<object>>} */
     this.publicClients = new Map();
+    /** @type {Set<object>} */
+    this.adminClients = new Set();
     /** @type {Map<string, object[]>} */
     this.buffers = new Map();
     this.seq = Date.now(); // monotonic, survives within a process; restarts force a resync
@@ -39,15 +41,101 @@ class RealtimeHub {
   stats() {
     let privateCount = 0;
     let publicCount = 0;
-    for (const set of this.clients.values()) privateCount += set.size;
+    const onlineUserIds = new Set();
+    for (const set of this.clients.values()) {
+      privateCount += set.size;
+      for (const client of set) {
+        if (client.user?.id) onlineUserIds.add(client.user.id);
+      }
+    }
     for (const set of this.publicClients.values()) publicCount += set.size;
     return {
       shops: this.clients.size,
       clients: privateCount,
       publicClients: publicCount,
+      adminClients: this.adminClients.size,
+      onlineUsers: onlineUserIds.size,
       seq: this.seq,
       bus: this.bus?.status?.() ?? 'off',
     };
+  }
+
+  subscribeAdmin(req, res, { user }) {
+    req.socket.setTimeout(0);
+    req.socket.setNoDelay(true);
+    req.socket.setKeepAlive(true);
+
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const client = {
+      id: randomUUID(),
+      res,
+      user,
+      clientId: String(req.headers['x-client-id'] || '').slice(0, 64) || null,
+      connectedAt: Date.now(),
+    };
+
+    this.adminClients.add(client);
+
+    this.#write(client, `retry: 3000\n\n`);
+    this.#send(client, 'hello', {
+      boot: this.bootId,
+      seq: this.seq,
+      heartbeat_ms: HEARTBEAT_MS,
+      server_time: new Date().toISOString(),
+    });
+
+    const cleanup = () => {
+      this.adminClients.delete(client);
+    };
+    req.on('close', cleanup);
+    res.on('error', cleanup);
+  }
+
+  publishAdmin(event) {
+    if (!event) return;
+    const payload = {
+      ...event,
+      seq: ++this.seq,
+      at: event.at || new Date().toISOString(),
+    };
+    for (const client of this.adminClients) {
+      this.#send(client, 'change', payload, `${this.bootId}:${payload.seq}`);
+    }
+  }
+
+  disconnectUser(userId, reason = 'revoked') {
+    if (!userId) return 0;
+    let closed = 0;
+    for (const [shopId, set] of this.clients.entries()) {
+      for (const client of Array.from(set)) {
+        if (client.user?.id === userId) {
+          try {
+            this.#send(client, 'shutdown', { reason, reconnect: false });
+            client.res.end();
+          } catch { /* socket already gone */ }
+          set.delete(client);
+          closed += 1;
+        }
+      }
+      if (set.size === 0) this.clients.delete(shopId);
+    }
+    for (const client of Array.from(this.adminClients)) {
+      if (client.user?.id === userId) {
+        try {
+          this.#send(client, 'shutdown', { reason, reconnect: false });
+          client.res.end();
+        } catch { /* socket already gone */ }
+        this.adminClients.delete(client);
+        closed += 1;
+      }
+    }
+    return closed;
   }
 
   /**
@@ -160,6 +248,9 @@ class RealtimeHub {
     if (PUBLIC_RESOURCES.has(resource)) {
       for (const client of this.publicClients.get(shopId) || []) this.#deliver(client, evt, true);
     }
+    for (const client of this.adminClients) {
+      this.#send(client, 'change', { ...evt, shop_id: shopId }, `${this.bootId}:${evt.seq}`);
+    }
   }
 
   closeAll() {
@@ -175,6 +266,13 @@ class RealtimeHub {
       }
       registry.clear();
     }
+    for (const client of this.adminClients) {
+      try {
+        this.#send(client, 'shutdown', { reconnect: true });
+        client.res.end();
+      } catch { /* socket already gone */ }
+    }
+    this.adminClients.clear();
   }
 
   #deliver(client, evt, isPublic) {
@@ -226,6 +324,7 @@ class RealtimeHub {
         for (const client of set) this.#write(client, frame);
       }
     }
+    for (const client of this.adminClients) this.#write(client, frame);
   }
 
   #send(client, event, data, id) {

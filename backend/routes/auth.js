@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { body } from 'express-validator';
 import { validate } from '../middleware/validate.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
+import { parseRegistrationEmail } from '../utils/adminSignupCode.js';
 import {
   registerOwner,
   registerCustomer,
@@ -22,6 +23,7 @@ import {
   logoutSession,
   refreshSession,
   getSecurityLogs,
+  recordActivity,
 } from '../controllers/authController.js';
 
 const router = express.Router();
@@ -40,7 +42,7 @@ router.post(
   '/register-owner',
   [
     body('full_name').notEmpty().withMessage('الاسم الكامل مطلوب'),
-    body('email').isEmail().withMessage('البريد الإلكتروني غير صالح'),
+    body('email').custom((v) => parseRegistrationEmail(v).isValidEmail).withMessage('البريد الإلكتروني غير صالح'),
     body('password').isLength({ min: 8 }).withMessage('كلمة المرور يجب أن تكون 8 أحرف على الأقل'),
     body('shop_name').optional(),
     body('pin').optional().isLength({ min: 4, max: 6 }).withMessage('رمز PIN يجب أن يكون من 4 إلى 6 أرقام'),
@@ -54,7 +56,7 @@ router.post(
   '/register-customer',
   [
     body('full_name').notEmpty().withMessage('الاسم الكامل مطلوب'),
-    body('email').isEmail().withMessage('البريد الإلكتروني غير صالح'),
+    body('email').custom((v) => parseRegistrationEmail(v).isValidEmail).withMessage('البريد الإلكتروني غير صالح'),
     body('password').isLength({ min: 8 }).withMessage('كلمة المرور يجب أن تكون 8 أحرف على الأقل'),
   ],
   validate,
@@ -66,7 +68,7 @@ router.post(
   '/login',
   authLimiter,
   [
-    body('email').isEmail().withMessage('البريد الإلكتروني غير صالح'),
+    body('email').custom((v) => parseRegistrationEmail(v).isValidEmail).withMessage('البريد الإلكتروني غير صالح'),
     body('password').notEmpty().withMessage('كلمة المرور مطلوبة'),
   ],
   validate,
@@ -164,6 +166,7 @@ router.get('/sessions', authenticate, getSessions);
 router.post('/logout-all', authenticate, logoutAllSessions);
 router.post('/logout', authenticate, logoutSession);
 router.post('/refresh', authenticate, refreshSession);
+router.post('/activity', authenticate, recordActivity);
 
 // GET /api/auth/security-logs (Owner only)
 router.get('/security-logs', authenticate, requireRole('owner'), getSecurityLogs);

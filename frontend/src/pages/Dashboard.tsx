@@ -25,12 +25,17 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { BarberDashboard } from '../components/dashboard/BarberDashboard'
 import { CustomerDashboard } from '../components/dashboard/CustomerDashboard'
+import { SuperAdminDashboard } from './admin/SuperAdminDashboard'
 
 const periodKeys: Period[] = ['today', 'week', 'month', 'year']
 
 export const Dashboard: React.FC = () => {
   const { user, shop } = useAuth()
   const { direction, t, locale } = useLocale()
+
+  if (user?.role === 'admin') {
+    return <SuperAdminDashboard initialTab="overview" />
+  }
 
   if (user?.role === 'barber') {
     return <BarberDashboard />
