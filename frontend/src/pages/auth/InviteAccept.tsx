@@ -55,7 +55,7 @@ export function InviteAccept() {
 
     try {
       setSubmitting(true)
-      const res = await apiClient.post(`/invitations/${token}/accept`, {
+      const res = await apiClient.post(`/invitations/accept/${token}`, {
         email: email.trim().toLowerCase(),
         password,
         phone: phone.trim(),
@@ -63,7 +63,7 @@ export function InviteAccept() {
 
       const data = res.data
       if (data.token && data.user) {
-        setAuth(data.token, data.user, null)
+        setAuth(data.token, data.user, data.shop || invitation?.shop || null)
         toast.success(tx("مرحباً بك في الفريق، {0}!", data.user.full_name))
         navigate('/dashboard', { replace: true })
       }

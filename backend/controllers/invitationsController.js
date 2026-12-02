@@ -15,10 +15,15 @@ export async function createInvitation(req, res) {
     }
 
     const shopId = getActiveShopId(req);
+    if (!shopId) {
+      return res.status(403).json({ success: false, error: 'لا يوجد صالون مرتبط بهذا الحساب' });
+    }
     const token = crypto.randomBytes(24).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 86400000).toISOString(); // 7 days
 
-    const rate = Number(commission_rate) || 50;
+    const rate = commission_rate !== undefined && commission_rate !== null && commission_rate !== ''
+      ? Number(commission_rate)
+      : 50;
 
     const newInvite = {
       id: uuidv4(),
@@ -97,7 +102,7 @@ export async function getInvitationByToken(req, res) {
   }
 }
 
-// ─── POST /api/invitations/:token/accept ──────────────────────────────────────
+// ─── POST /api/invitations/accept/:token (also /api/invitations/:token/accept) ─
 // Barber completes registration via invitation link
 export async function acceptInvitation(req, res) {
   try {
@@ -152,7 +157,8 @@ export async function acceptInvitation(req, res) {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
-    await supabase.from('barbers').insert(newBarber);
+    const { error: barberErr } = await supabase.from('barbers').insert(newBarber);
+    if (barberErr) throw barberErr;
 
     // 3. Create user entry with BARBER role
     const password_hash = await bcrypt.hash(password, 10);
@@ -171,7 +177,11 @@ export async function acceptInvitation(req, res) {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
-    await supabase.from('users').insert(newUser);
+    const { error: userErr } = await supabase.from('users').insert(newUser);
+    if (userErr) {
+      await supabase.from('barbers').delete().eq('id', barberId);
+      throw userErr;
+    }
 
     // 4. Mark invitation as accepted
     await supabase
@@ -180,6 +190,12 @@ export async function acceptInvitation(req, res) {
       .eq('id', invite.id);
 
     const authToken = await createSession(newUser, req);
+
+    const { data: shopData } = await supabase
+      .from('shops')
+      .select('id, name, name_ar, slug, logo_url, phone, address, working_hours, pin_enabled, pin_settings')
+      .eq('id', invite.shop_id)
+      .maybeSingle();
 
     return res.status(201).json({
       success: true,
@@ -193,6 +209,7 @@ export async function acceptInvitation(req, res) {
         shop_id: newUser.shop_id,
         barber_id: barberId,
       },
+      shop: shopData || null,
     });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
@@ -204,6 +221,9 @@ export async function acceptInvitation(req, res) {
 export async function listInvitations(req, res) {
   try {
     const shopId = getActiveShopId(req);
+    if (!shopId) {
+      return res.status(403).json({ success: false, error: 'لا يوجد صالون مرتبط بهذا الحساب' });
+    }
     const { data: invites, error } = await supabase
       .from('barber_invitations')
       .select('*')

@@ -12,16 +12,14 @@ import {
 
 const router = express.Router();
 
+const acceptValidation = [
+  body('password').isLength({ min: 8 }).withMessage('كلمة المرور يجب أن تكون 8 أحرف على الأقل'),
+];
+
 // Public routes for invited barber
 router.get('/verify/:token', getInvitationByToken);
-router.post(
-  '/accept/:token',
-  [
-    body('password').isLength({ min: 8 }).withMessage('كلمة المرور يجب أن تكون 8 أحرف على الأقل'),
-  ],
-  validate,
-  acceptInvitation
-);
+router.post('/accept/:token', acceptValidation, validate, acceptInvitation);
+router.post('/:token/accept', acceptValidation, validate, acceptInvitation);
 
 // Protected routes (Owner only)
 router.get('/', authenticate, requireRole('owner'), listInvitations);

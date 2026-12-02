@@ -35,9 +35,33 @@ test('only explicit booking and account routes are public', () => {
   assert.equal(isPublicApiRequest('POST', '/api/appointments'), true);
   assert.equal(isPublicApiRequest('GET', '/api/appointments/available-slots?date=2026-11-12'), true);
   assert.equal(isPublicApiRequest('GET', '/api/barbers'), true);
+  assert.equal(isPublicApiRequest('GET', '/api/invitations/verify/abc123'), true);
+  assert.equal(isPublicApiRequest('POST', '/api/invitations/accept/abc123'), true);
+  assert.equal(isPublicApiRequest('POST', '/api/invitations/abc123/accept'), true);
+  assert.equal(isPublicApiRequest('GET', '/api/invitations'), false);
+  assert.equal(isPublicApiRequest('POST', '/api/invitations'), false);
+  assert.equal(isPublicApiRequest('DELETE', '/api/invitations/abc123'), false);
   assert.equal(isPublicApiRequest('POST', '/api/transactions'), false);
   assert.equal(isPublicApiRequest('GET', '/api/reports/cash-flow'), false);
   assert.equal(isPublicApiRequest('POST', '/api/settlements'), false);
+});
+
+test('public invitation verify and accept routes bypass login without a token', async () => {
+  for (const [method, url] of [
+    ['GET', '/api/invitations/verify/token-123'],
+    ['POST', '/api/invitations/accept/token-123'],
+    ['POST', '/api/invitations/token-123/accept'],
+  ]) {
+    const res = responseRecorder();
+    let continued = false;
+    await requireAuthentication({
+      method,
+      originalUrl: url,
+      headers: {},
+    }, res, () => { continued = true; });
+    assert.equal(continued, true);
+    assert.equal(res.statusCode, null);
+  }
 });
 
 test('private API requests reject missing, expired, and invalidly signed tokens', async () => {

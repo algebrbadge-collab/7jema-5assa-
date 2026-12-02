@@ -177,6 +177,7 @@ const publicApiRoutes = [
   ['GET', /^\/api\/(barbers|services)\/?$/],
   ['GET', /^\/api\/invitations\/verify\/[^/]+\/?$/],
   ['POST', /^\/api\/invitations\/accept\/[^/]+\/?$/],
+  ['POST', /^\/api\/invitations\/[^/]+\/accept\/?$/],
   ['GET', /^\/api\/public\/shops\/[^/]+\/?$/],
   ['GET', /^\/api\/realtime\/public\/[^/]+\/?$/],
 ];
