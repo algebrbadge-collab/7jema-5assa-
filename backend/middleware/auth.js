@@ -161,10 +161,46 @@ async function attachSession(req, token) {
   req.session = session;
   req.authToken = token;
 
+  await applyShopImpersonation(req);
+
   touchSessionActivity(user.id, session.id, {
     ipAddress: req?.ip,
     userAgent: req?.headers?.['user-agent'],
   });
+}
+
+// ─── Super Admin "control a shop" mode ─────────────────────────────────────────
+// A Super Admin can operate any shop exactly like its owner by sending the
+// `x-act-as-shop: <shopId>` header. The admin's identity (id, email, name)
+// is kept so every write is attributed to the admin, and the original account
+// stays available on `req.realUser`. Admin-only and account/credential routes
+// are never impersonated.
+const ACT_AS_HEADER = 'x-act-as-shop';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const IMPERSONATION_AUTH_ALLOW = /^\/api\/auth\/(me|realtime-token)\/?$/;
+
+function impersonationAllowedForPath(originalUrl) {
+  const pathname = String(originalUrl || '').split('?')[0];
+  if (pathname.startsWith('/api/admin')) return false;
+  if (pathname.startsWith('/api/auth/')) return IMPERSONATION_AUTH_ALLOW.test(pathname);
+  return true;
+}
+
+export async function applyShopImpersonation(req) {
+  const shopId = String(req.headers?.[ACT_AS_HEADER] || '').trim();
+  if (!shopId || req.user?.role !== 'admin') return;
+  if (!UUID_RE.test(shopId) || !impersonationAllowedForPath(req.originalUrl)) return;
+
+  const { data: shop, error } = await supabase
+    .from('shops')
+    .select('id, name, name_ar, slug, is_active')
+    .eq('id', shopId)
+    .maybeSingle();
+  if (error || !shop) return;
+
+  req.realUser = req.user;
+  req.actingAsShop = shop;
+  req.user = { ...req.user, role: 'owner', shop_id: shop.id, barber_id: null, acting_admin: true };
 }
 
 // ─── Global Auth Resolver Middleware ─────────────────────────────────────────
@@ -270,6 +306,8 @@ export function requireAuthentication(req, res, next) {
 export function requirePin(actionType = 'require_for_reports') {
   return async (req, res, next) => {
     try {
+      // A Super Admin controlling a shop is already fully authorised (and audited).
+      if (req.realUser?.role === 'admin') return next();
       const shopId = getActiveShopId(req);
       if (!shopId) {
         return res.status(403).json({ success: false, error: 'لا يوجد صالون مرتبط بهذا الحساب' });

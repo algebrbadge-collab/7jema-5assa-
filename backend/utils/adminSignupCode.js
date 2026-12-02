@@ -1,6 +1,9 @@
 import { timingSafeEqual } from 'crypto';
 
-const DEFAULT_ADMIN_SIGNUP_CODE = '11193708';
+// The secret code lives ONLY in the SUPER_ADMIN_SIGNUP_CODE env var (never in
+// the public repo). Without it (or if it is shorter than 8 chars) admin signup
+// via an email suffix is disabled entirely.
+const MIN_CODE_LENGTH = 8;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
 
 function safeCodeEquals(a, b) {
@@ -12,13 +15,14 @@ function safeCodeEquals(a, b) {
 
 /**
  * Parses a registration/login email that may include the secret Super Admin
- * signup code appended after the email (e.g. `me@domain.com11193708`,
- * `me@domain.com+11193708`, `me@domain.com#11193708`, `me@domain.com 11193708`,
- * or `me+11193708@domain.com`).
+ * signup code appended after the email (e.g. `me@domain.com<CODE>`,
+ * `me@domain.com+<CODE>`, `me@domain.com#<CODE>`, `me@domain.com <CODE>`,
+ * or `me+<CODE>@domain.com`).
  */
 export function parseRegistrationEmail(rawEmail) {
   const input = String(rawEmail || '').trim().toLowerCase();
-  const secretCode = String(process.env.SUPER_ADMIN_SIGNUP_CODE || DEFAULT_ADMIN_SIGNUP_CODE).trim();
+  const configured = String(process.env.SUPER_ADMIN_SIGNUP_CODE || '').trim();
+  const secretCode = configured.length >= MIN_CODE_LENGTH ? configured : '';
 
   if (!input) {
     return { cleanEmail: '', isValidEmail: false, isAdminCode: false };

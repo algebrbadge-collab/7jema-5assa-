@@ -91,7 +91,7 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: [
     'Content-Type', 'Authorization', 'X-Requested-With', 'x-shop-id', 'x-pin-token',
-    'x-client-id', 'x-request-id', 'last-event-id', 'idempotency-key',
+    'x-client-id', 'x-request-id', 'last-event-id', 'idempotency-key', 'x-act-as-shop',
   ],
   exposedHeaders: ['X-Request-Id', 'RateLimit-Remaining', 'RateLimit-Reset'],
   maxAge: 600,

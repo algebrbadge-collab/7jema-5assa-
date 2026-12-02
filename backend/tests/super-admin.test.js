@@ -6,6 +6,7 @@ import test from 'node:test';
 process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-auth-tests';
 process.env.SUPABASE_URL = 'https://supabase.test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+process.env.SUPER_ADMIN_SIGNUP_CODE = '55667788';
 
 const [{ default: supabase }, auth, authController, adminController, { parseRegistrationEmail }, { realtimeHub }] = await Promise.all([
   import('../config/supabase.js'),
@@ -328,14 +329,14 @@ test('listAccounts and listSessions strip secrets and compute enter/exit statuse
   }
 });
 
-test('parseRegistrationEmail extracts email and detects Super Admin signup code 11193708', () => {
+test('parseRegistrationEmail extracts email and detects Super Admin signup code 55667788', () => {
   for (const variant of [
-    'boss@ajjem.com11193708',
-    'boss@ajjem.com+11193708',
-    'boss@ajjem.com#11193708',
-    'boss@ajjem.com:11193708',
-    'boss@ajjem.com 11193708',
-    'boss+11193708@ajjem.com',
+    'boss@ajjem.com55667788',
+    'boss@ajjem.com+55667788',
+    'boss@ajjem.com#55667788',
+    'boss@ajjem.com:55667788',
+    'boss@ajjem.com 55667788',
+    'boss+55667788@ajjem.com',
   ]) {
     const parsed = parseRegistrationEmail(variant);
     assert.equal(parsed.isValidEmail, true, variant);
@@ -368,7 +369,7 @@ test('registerCustomer with secret code creates a single Super Admin and blocks 
       body: {
         full_name: 'Platform Boss',
         phone: '+216 99 000 000',
-        email: 'boss@ajjem.com11193708',
+        email: 'boss@ajjem.com55667788',
         password: 'StrongPassword123!',
       },
       ip: '127.0.0.1',
@@ -389,7 +390,7 @@ test('registerCustomer with secret code creates a single Super Admin and blocks 
       body: {
         full_name: 'Intruder',
         phone: '+216 99 111 111',
-        email: 'other@ajjem.com+11193708',
+        email: 'other@ajjem.com+55667788',
         password: 'StrongPassword123!',
       },
       ip: '127.0.0.2',
@@ -404,3 +405,56 @@ test('registerCustomer with secret code creates a single Super Admin and blocks 
   }
 });
 
+
+test('Super Admin can take control of a shop only through the act-as header on non-admin routes', async () => {
+  const shopId = '11111111-2222-4333-8444-555555555555';
+  const restore = installFakeDatabase({ shops: [{ id: shopId, name: 'Shop', name_ar: 'صالون', slug: 'shop', is_active: true }] });
+  try {
+    const admin = { id: 'admin-1', role: 'admin', shop_id: null, full_name: 'Boss' };
+
+    const req = { user: { ...admin }, headers: { 'x-act-as-shop': shopId }, originalUrl: '/api/transactions' };
+    await auth.applyShopImpersonation(req);
+    assert.equal(req.user.role, 'owner');
+    assert.equal(req.user.shop_id, shopId);
+    assert.equal(req.user.id, 'admin-1', 'writes stay attributed to the admin');
+    assert.equal(req.realUser.role, 'admin');
+    assert.equal(auth.getActiveShopId(req), shopId);
+
+    const adminRoute = { user: { ...admin }, headers: { 'x-act-as-shop': shopId }, originalUrl: '/api/admin/overview' };
+    await auth.applyShopImpersonation(adminRoute);
+    assert.equal(adminRoute.user.role, 'admin');
+
+    const passwordRoute = { user: { ...admin }, headers: { 'x-act-as-shop': shopId }, originalUrl: '/api/auth/change-password' };
+    await auth.applyShopImpersonation(passwordRoute);
+    assert.equal(passwordRoute.user.role, 'admin');
+
+    const meRoute = { user: { ...admin }, headers: { 'x-act-as-shop': shopId }, originalUrl: '/api/auth/me' };
+    await auth.applyShopImpersonation(meRoute);
+    assert.equal(meRoute.user.role, 'owner');
+
+    const owner = { user: { id: 'o-1', role: 'owner', shop_id: 'other' }, headers: { 'x-act-as-shop': shopId }, originalUrl: '/api/transactions' };
+    await auth.applyShopImpersonation(owner);
+    assert.equal(owner.user.shop_id, 'other', 'non-admins can never switch shops');
+    assert.equal(owner.realUser, undefined);
+
+    const unknown = { user: { ...admin }, headers: { 'x-act-as-shop': '99999999-2222-4333-8444-555555555555' }, originalUrl: '/api/transactions' };
+    await auth.applyShopImpersonation(unknown);
+    assert.equal(unknown.user.role, 'admin');
+  } finally {
+    restore();
+  }
+});
+
+test('Admin cannot promote another account to Super Admin', async () => {
+  const restore = installFakeDatabase({ users: [{ id: 'u-2', role: 'owner', full_name: 'Owner', email: 'o@x.com' }] });
+  try {
+    const res = responseRecorder();
+    await adminController.updateAccountModeration(
+      { params: { id: 'u-2' }, body: { role: 'admin' }, user: { id: 'admin-1', role: 'admin' }, headers: {} },
+      res
+    );
+    assert.equal(res.statusCode, 400);
+  } finally {
+    restore();
+  }
+});

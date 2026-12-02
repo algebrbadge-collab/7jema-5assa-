@@ -2,6 +2,7 @@ import axios from 'axios'
 import toast from 'react-hot-toast'
 
 import { tx, txServer } from '../i18n'
+import { ACT_AS_HEADER, getActingShop } from '../lib/actingShop'
 const CONFIGURED_API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3001/api' : '/api')
 
 // Safety net: a production build served from a real domain must never talk to
@@ -62,6 +63,8 @@ apiClient.interceptors.request.use(
       }
     }
     config.headers['x-client-id'] = CLIENT_ID
+    const actingShop = getActingShop()
+    if (actingShop) config.headers[ACT_AS_HEADER] = actingShop.id
     return config
   },
   (error) => Promise.reject(error)

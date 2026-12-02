@@ -930,13 +930,26 @@ export async function getMe(req, res) {
     }
     if (!user) return res.status(404).json({ success: false, error: 'المستخدم غير موجود' });
 
+    // Super Admin controlling a shop: present the owner view of that shop.
+    let actingAs = null;
+    if (req.actingAsShop && req.realUser?.role === 'admin') {
+      actingAs = {
+        admin_id: req.realUser.id,
+        admin_name: req.realUser.full_name,
+        shop_id: req.actingAsShop.id,
+        shop_name: req.actingAsShop.name_ar || req.actingAsShop.name,
+        shop_active: req.actingAsShop.is_active !== false,
+      };
+      user = { ...user, role: 'owner', shop_id: req.actingAsShop.id, barber_id: null };
+    }
+
     let shop = null;
     if (user.shop_id) {
       const { data: shopData } = await supabase.from('shops').select('id, name, name_ar, slug, logo_url, phone, address, working_hours, pin_enabled, pin_settings, is_active').eq('id', user.shop_id).single();
       shop = shopData;
     }
 
-    return res.json({ success: true, user, shop });
+    return res.json({ success: true, user, shop, acting_as: actingAs });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

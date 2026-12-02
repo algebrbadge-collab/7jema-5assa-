@@ -5,8 +5,11 @@ import { isMissingSchemaError, logUserActivity, parseUserAgent } from '../utils/
 import { isUserCurrentlyBanned } from '../middleware/auth.js';
 import { sumDecimal } from '../utils/financialCalc.js';
 import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcryptjs';
+import { randomInt } from 'crypto';
 
 const ONLINE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes since last_active_at
+const ADMIN_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
 
 function sanitizeUser(user) {
   if (!user) return null;
@@ -828,21 +831,51 @@ export async function forceLogoutAccount(req, res) {
 export async function updateAccountModeration(req, res) {
   try {
     const { id } = req.params;
-    const { is_verified, role } = req.body || {};
+    const { is_verified, role, full_name, phone, email } = req.body || {};
 
     const { data: target } = await supabase.from('users').select('*').eq('id', id).maybeSingle();
     if (!target) return res.status(404).json({ success: false, error: 'الحساب غير موجود' });
 
     const updates = { updated_at: new Date().toISOString() };
-    if (typeof is_verified === 'boolean') updates.is_verified = is_verified;
-    if (role !== undefined) {
-      if (!['owner', 'barber', 'customer', 'admin'].includes(role)) {
-        return res.status(400).json({ success: false, error: 'الدور غير صالح' });
+    if (typeof is_verified === 'boolean') {
+      if (id === req.user.id && !is_verified) {
+        return res.status(400).json({ success: false, error: 'لا يمكنك تعطيل حسابك الحالي' });
       }
-      if (id === req.user.id && role !== 'admin') {
+      updates.is_verified = is_verified;
+    }
+    if (role !== undefined && role !== target.role) {
+      if (id === req.user.id) {
         return res.status(400).json({ success: false, error: 'لا يمكنك تخفيض صلاحيات حسابك الحالي' });
       }
+      if (!['owner', 'barber', 'customer'].includes(role)) {
+        return res.status(400).json({ success: false, error: 'لا يمكن منح صلاحية المدير العام لأي حساب آخر' });
+      }
       updates.role = role;
+    }
+    if (full_name !== undefined) {
+      const clean = String(full_name || '').trim();
+      if (clean.length < 2 || clean.length > 120) {
+        return res.status(400).json({ success: false, error: 'الاسم يجب أن يكون بين 2 و120 حرفاً' });
+      }
+      updates.full_name = clean;
+    }
+    if (phone !== undefined) {
+      const clean = String(phone || '').trim();
+      if (clean.length > 30) return res.status(400).json({ success: false, error: 'رقم الهاتف غير صالح' });
+      updates.phone = clean || null;
+    }
+    if (email !== undefined) {
+      const clean = String(email || '').trim().toLowerCase();
+      if (!ADMIN_EMAIL_RE.test(clean)) {
+        return res.status(400).json({ success: false, error: 'البريد الإلكتروني غير صالح' });
+      }
+      if (clean !== String(target.email || '').toLowerCase()) {
+        const { data: taken } = await supabase.from('users').select('id').eq('email', clean).maybeSingle();
+        if (taken && taken.id !== id) {
+          return res.status(409).json({ success: false, error: 'البريد الإلكتروني مستخدم في حساب آخر' });
+        }
+        updates.email = clean;
+      }
     }
 
     const { data: updated, error } = await supabase
@@ -853,6 +886,7 @@ export async function updateAccountModeration(req, res) {
       .single();
     if (error) throw error;
 
+    const { updated_at: _ignored, ...changed } = updates;
     await logUserActivity({
       userId: id,
       shopId: target.shop_id,
@@ -863,11 +897,86 @@ export async function updateAccountModeration(req, res) {
       statusCode: 200,
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
-      summary: `تعديل صلاحيات/حالة الحساب: ${target.full_name}`,
-      details: updates,
+      summary: `تعديل بيانات الحساب: ${target.full_name}`,
+      details: { changed, by: req.user.id },
     });
 
     return res.json({ success: true, data: sanitizeUser(updated), message: 'تم تحديث الحساب بنجاح' });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+// ─── POST /api/admin/accounts/:id/reset-password ──────────────────────────────
+// Sets a new password for any account (or generates a strong temporary one),
+// then ends all of that account's sessions so the new password takes effect now.
+const TEMP_PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+function generateTemporaryPassword(length = 12) {
+  let out = '';
+  for (let i = 0; i < length; i += 1) out += TEMP_PASSWORD_ALPHABET[randomInt(TEMP_PASSWORD_ALPHABET.length)];
+  return out;
+}
+
+export async function resetAccountPassword(req, res) {
+  try {
+    const { id } = req.params;
+    if (id === req.user.id) {
+      return res.status(400).json({ success: false, error: 'لتغيير كلمة مرورك استخدم إعدادات الأمان الخاصة بحسابك' });
+    }
+    const { data: target } = await supabase.from('users').select('id, full_name, shop_id, role').eq('id', id).maybeSingle();
+    if (!target) return res.status(404).json({ success: false, error: 'الحساب غير موجود' });
+    if (target.role === 'admin') {
+      return res.status(403).json({ success: false, error: 'لا يمكن تعديل حساب مدير عام آخر' });
+    }
+
+    const provided = typeof req.body?.new_password === 'string' ? req.body.new_password.trim() : '';
+    if (provided && provided.length < 8) {
+      return res.status(400).json({ success: false, error: 'كلمة المرور يجب أن تكون 8 أحرف على الأقل' });
+    }
+    const newPassword = provided || generateTemporaryPassword();
+    const password_hash = await bcrypt.hash(newPassword, 10);
+
+    const { error } = await supabase.from('users').update({ password_hash, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw error;
+
+    const nowIso = new Date().toISOString();
+    const { error: sessErr } = await supabase
+      .from('user_sessions')
+      .update({ is_revoked: true, revoked_at: nowIso, revoke_reason: 'admin_password_reset', revoked_by: req.user.id })
+      .eq('user_id', id)
+      .eq('is_revoked', false);
+    if (sessErr && isMissingSchemaError(sessErr)) {
+      await supabase.from('user_sessions').update({ is_revoked: true }).eq('user_id', id);
+    }
+    realtimeHub.disconnectUser(id, 'admin_password_reset');
+
+    await insertSecurityLog({
+      shopId: target.shop_id,
+      userId: id,
+      eventType: 'ADMIN_PASSWORD_RESET',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      details: { reset_by: req.user.id, generated: !provided },
+    });
+    await logUserActivity({
+      userId: id,
+      shopId: target.shop_id,
+      eventType: 'ADMIN_PASSWORD_RESET',
+      category: 'moderation',
+      method: 'POST',
+      path: `/api/admin/accounts/${id}/reset-password`,
+      statusCode: 200,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      summary: `إعادة تعيين كلمة مرور ${target.full_name} من المدير العام`,
+      details: { reset_by: req.user.id },
+    });
+
+    return res.json({
+      success: true,
+      data: { temporary_password: newPassword, generated: !provided },
+      message: 'تم تعيين كلمة المرور الجديدة وإنهاء جلسات الحساب',
+    });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
@@ -1266,6 +1375,81 @@ export async function activateShop(req, res) {
     });
 
     return res.json({ success: true, data: updated, message: 'تم تفعيل الصالون بنجاح' });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+// ─── POST /api/admin/shops/:id/enter ──────────────────────────────────────────
+// Validates the shop and records that the Super Admin took control of it. The
+// actual control happens through the `x-act-as-shop` header (see auth middleware).
+export async function enterShop(req, res) {
+  try {
+    const { id } = req.params;
+    const { data: shop } = await supabase.from('shops').select('id, name, name_ar, slug, is_active').eq('id', id).maybeSingle();
+    if (!shop) return res.status(404).json({ success: false, error: 'الصالون غير موجود' });
+
+    await logUserActivity({
+      userId: req.user.id,
+      shopId: id,
+      sessionId: req.session?.id || null,
+      eventType: 'ADMIN_ENTER_SHOP',
+      category: 'moderation',
+      method: 'POST',
+      path: `/api/admin/shops/${id}/enter`,
+      statusCode: 200,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      summary: `دخول المدير العام للتحكم في صالون: ${shop.name_ar || shop.name}`,
+    });
+
+    return res.json({ success: true, data: shop });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+// ─── PATCH /api/admin/shops/:id ───────────────────────────────────────────────
+export async function updateShopByAdmin(req, res) {
+  try {
+    const { id } = req.params;
+    const { data: shop } = await supabase.from('shops').select('id, name, name_ar').eq('id', id).maybeSingle();
+    if (!shop) return res.status(404).json({ success: false, error: 'الصالون غير موجود' });
+
+    const updates = {};
+    for (const field of ['name', 'name_ar', 'phone', 'address', 'working_hours']) {
+      if (req.body?.[field] === undefined) continue;
+      const clean = String(req.body[field] ?? '').trim();
+      if (clean.length > 200) return res.status(400).json({ success: false, error: 'القيمة طويلة جداً' });
+      updates[field] = clean;
+    }
+    if (updates.name !== undefined && updates.name.length < 2) {
+      return res.status(400).json({ success: false, error: 'اسم الصالون قصير جداً' });
+    }
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ success: false, error: 'لا توجد تغييرات لحفظها' });
+    }
+    updates.updated_at = new Date().toISOString();
+
+    const { data: updated, error } = await supabase.from('shops').update(updates).eq('id', id).select('*').single();
+    if (error) throw error;
+
+    const { updated_at: _ignored, ...changed } = updates;
+    await logUserActivity({
+      userId: req.user.id,
+      shopId: id,
+      eventType: 'SHOP_UPDATED_BY_ADMIN',
+      category: 'moderation',
+      method: 'PATCH',
+      path: `/api/admin/shops/${id}`,
+      statusCode: 200,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      summary: `تعديل بيانات صالون: ${shop.name_ar || shop.name}`,
+      details: { changed },
+    });
+
+    return res.json({ success: true, data: updated, message: 'تم حفظ بيانات الصالون' });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

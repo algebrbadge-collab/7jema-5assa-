@@ -256,9 +256,10 @@ export function activityTrackerMiddleware(req, res, next) {
           statusCode: res.statusCode,
           ipAddress: req.ip,
           userAgent: req.headers['user-agent'],
-          summary: classified.summary,
+          summary: req.realUser ? `[المدير العام] ${classified.summary}` : classified.summary,
           details: {
             role: req.user?.role || 'guest',
+            ...(req.realUser ? { acting_admin: true, admin_id: req.realUser.id, admin_name: req.realUser.full_name } : {}),
             record_id: record?.id || req.params?.id || null,
             status: record?.status || req.body?.status || null,
             amount: record?.total_price ?? record?.service_price_snapshot ?? record?.amount ?? null,

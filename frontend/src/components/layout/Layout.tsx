@@ -3,6 +3,7 @@ import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { BrandMark } from '../ui/BrandMark'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
+import { ActingShopBanner } from './ActingShopBanner'
 import {
   LayoutDashboard,
   Users,
@@ -36,7 +37,7 @@ export const Layout: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, shop, logout, isOwner, isBarber, isAdmin } = useAuth()
+  const { user, shop, logout, isOwner, isBarber, isAdmin, actingAs } = useAuth()
   const { direction, t } = useLocale()
 
   // Close mobile menu on route change
@@ -46,16 +47,16 @@ export const Layout: React.FC = () => {
 
   // Enter / Exit & Page Activity Telemetry for customers, barbers, and owners
   useEffect(() => {
-    if (!user?.id || user.role === 'admin') return
+    if (!user?.id || user.role === 'admin' || actingAs) return
     void apiClient.post('/auth/activity', {
       type: 'page_view',
       path: location.pathname,
       title: document.title,
     }, { headers: { 'x-silent-errors': '1' } }).catch(() => undefined)
-  }, [user?.id, user?.role, location.pathname])
+  }, [user?.id, user?.role, actingAs, location.pathname])
 
   useEffect(() => {
-    if (!user?.id || user.role === 'admin') return
+    if (!user?.id || user.role === 'admin' || actingAs) return
     const interval = setInterval(() => {
       if (document.visibilityState !== 'visible') return
       void apiClient.post('/auth/activity', {
@@ -84,7 +85,7 @@ export const Layout: React.FC = () => {
       clearInterval(interval)
       window.removeEventListener('pagehide', onPageHide)
     }
-  }, [user?.id, user?.role, location.pathname])
+  }, [user?.id, user?.role, actingAs, location.pathname])
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -227,6 +228,7 @@ export const Layout: React.FC = () => {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
+        <ActingShopBanner />
         <Header onOpenMobileMenu={() => setMobileMenuOpen(true)} />
         <main className="flex-1 overflow-auto">
           <div key={location.pathname} className="p-3 sm:p-5 md:p-6 max-w-screen-2xl mx-auto page-enter">

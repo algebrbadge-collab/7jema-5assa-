@@ -15,6 +15,8 @@ import {
   Building2,
   Phone,
   Mail,
+  Pencil,
+  Gauge,
 } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Badge } from '../../components/ui/Badge'
@@ -40,6 +42,8 @@ interface AccountDossierModalProps {
   currentAdminId?: string
   onClose: () => void
   onOpenBan: (account: { id: string; full_name: string; email: string; role: string }) => void
+  onEdit?: (account: { id: string; full_name: string; email: string; phone?: string | null; role: string; is_verified?: boolean }) => void
+  onControlShop?: (shop: { id: string; name: string }) => void
 }
 
 export const AccountDossierModal: React.FC<AccountDossierModalProps> = ({
@@ -47,6 +51,8 @@ export const AccountDossierModal: React.FC<AccountDossierModalProps> = ({
   currentAdminId,
   onClose,
   onOpenBan,
+  onEdit,
+  onControlShop,
 }) => {
   const [activeTab, setActiveTab] = useState<'sessions' | 'timeline' | 'records'>('sessions')
   const { data: dossier, isLoading } = useAdminAccountDossier(userId)
@@ -129,8 +135,29 @@ export const AccountDossierModal: React.FC<AccountDossierModalProps> = ({
               </div>
 
               {/* Action Buttons */}
+              <div className="flex flex-wrap items-center gap-2">
+                {shop && onControlShop && (
+                  <button
+                    type="button"
+                    onClick={() => onControlShop({ id: shop.id, name: getLocalizedName(shop) })}
+                    className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-bold flex items-center gap-1.5"
+                  >
+                    <Gauge className="w-3.5 h-3.5" />
+                    <span>{tx('تحكم كامل في صالونه')}</span>
+                  </button>
+                )}
+                {onEdit && (
+                  <button
+                    type="button"
+                    onClick={() => onEdit(user)}
+                    className="px-3 py-1.5 rounded-xl bg-ink-800 hover:bg-ink-700 border border-ink-600 text-slate-200 font-bold flex items-center gap-1.5"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>{tx('تعديل وكلمة المرور')}</span>
+                  </button>
+                )}
               {!isSelf && (
-                <div className="flex flex-wrap items-center gap-2">
+                <>
                   {user.is_banned ? (
                     <button
                       type="button"
@@ -176,8 +203,9 @@ export const AccountDossierModal: React.FC<AccountDossierModalProps> = ({
                     {user.is_verified ? <UserX className="w-3.5 h-3.5 text-amber-400" /> : <UserCheck className="w-3.5 h-3.5 text-emerald-400" />}
                     <span>{user.is_verified ? tx('إلغاء التفعيل') : tx('تفعيل الحساب')}</span>
                   </button>
-                </div>
+                </>
               )}
+              </div>
             </div>
 
             {user.is_banned && (

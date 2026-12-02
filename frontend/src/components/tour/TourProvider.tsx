@@ -69,7 +69,7 @@ const anotherDialogOpen = () =>
 
 export function TourProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
-  const { user, loading } = useAuth()
+  const { user, loading, actingAs } = useAuth()
   const role: TourRole = (user?.role as TourRole) || 'guest'
   const userKey = user?.id || 'guest'
 
@@ -99,7 +99,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
   // Auto-start: app tour once, then each page's tour once
   useEffect(() => {
-    if (loading || active) return
+    // A Super Admin controlling a shop doesn't need the owner onboarding tours.
+    if (loading || active || actingAs) return
     const inApp = isInAppPath(location.pathname)
     const pending: TourDef[] = []
     if (inApp && user && !isDone(userKey, APP_TOUR_ID)) pending.push(getAppTour())
@@ -110,7 +111,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
       if (!anotherDialogOpen()) begin(pending)
     }, 1200)
     return () => clearTimeout(timer)
-  }, [location.pathname, loading, user, userKey, pageTour, active, begin])
+  }, [location.pathname, loading, user, userKey, pageTour, active, begin, actingAs])
 
   // Stop a running tour if the user navigates elsewhere
   const pathRef = useRef(location.pathname)

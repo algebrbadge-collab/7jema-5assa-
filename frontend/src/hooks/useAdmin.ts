@@ -163,8 +163,8 @@ export function useForceLogoutAccount() {
 export function useUpdateAccountModeration() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, is_verified, role }: { id: string; is_verified?: boolean; role?: string }) => {
-      const res = await apiClient.patch(`/admin/accounts/${id}`, { is_verified, role })
+    mutationFn: async ({ id, ...changes }: { id: string; is_verified?: boolean; role?: string; full_name?: string; phone?: string | null; email?: string }) => {
+      const res = await apiClient.patch(`/admin/accounts/${id}`, changes)
       return res.data
     },
     onSuccess: (_data, vars) => {
@@ -233,6 +233,43 @@ export function useActivateShop() {
     },
     onError: (err: any) => {
       toast.error(err?.message || tx('فشل تفعيل الصالون'))
+    },
+  })
+}
+
+export function useResetAccountPassword() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, new_password }: { id: string; new_password?: string }) => {
+      const res = await apiClient.post(`/admin/accounts/${id}/reset-password`, new_password ? { new_password } : {})
+      return res.data as { temporary_password: string; generated: boolean }
+    },
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: ['admin-sessions'] })
+      qc.invalidateQueries({ queryKey: ['admin-activity'] })
+      qc.invalidateQueries({ queryKey: ['admin-account-dossier', vars.id] })
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || tx('فشل تعيين كلمة المرور'))
+    },
+  })
+}
+
+export function useUpdateShopByAdmin() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, ...changes }: { id: string; name?: string; name_ar?: string; phone?: string; address?: string; working_hours?: string }) => {
+      const res = await apiClient.patch(`/admin/shops/${id}`, changes)
+      return res.data
+    },
+    onSuccess: () => {
+      toast.success(tx('تم حفظ بيانات الصالون'))
+      qc.invalidateQueries({ queryKey: ['admin-shops'] })
+      qc.invalidateQueries({ queryKey: ['admin-data'] })
+      qc.invalidateQueries({ queryKey: ['admin-overview'] })
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || tx('فشل حفظ بيانات الصالون'))
     },
   })
 }

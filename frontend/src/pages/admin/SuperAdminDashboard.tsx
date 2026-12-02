@@ -23,7 +23,14 @@ import {
   PauseCircle,
   PlayCircle,
   FileText,
+  Pencil,
+  Gauge,
+  TrendingUp,
+  Wallet,
+  Receipt,
+  Loader2,
 } from 'lucide-react'
+import toast from 'react-hot-toast'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -57,6 +64,7 @@ import {
 } from '../../hooks/useAdmin'
 import { BanModal } from './BanModal'
 import { AccountDossierModal } from './AccountDossierModal'
+import { EditAccountModal, EditShopModal, type EditableAccount, type EditableShop } from './AdminControlModals'
 import {
   AccountStatusBadge,
   RoleBadge,
@@ -74,7 +82,7 @@ interface SuperAdminDashboardProps {
 
 export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ initialTab = 'overview' }) => {
   const navigate = useNavigate()
-  const { user: currentAdmin } = useAuth()
+  const { user: currentAdmin, enterShop } = useAuth()
   const { direction } = useLocale()
 
   const [tab, setTab] = useState<AdminTab>(initialTab)
@@ -118,6 +126,25 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ initia
   const [banTarget, setBanTarget] = useState<{ id: string; full_name: string; email: string; role: string } | null>(null)
   const [suspendShopTarget, setSuspendShopTarget] = useState<{ id: string; name: string } | null>(null)
   const [suspendReason, setSuspendReason] = useState('')
+  const [editAccount, setEditAccount] = useState<EditableAccount | null>(null)
+  const [editShop, setEditShop] = useState<EditableShop | null>(null)
+  const [enteringShopId, setEnteringShopId] = useState<string | null>(null)
+  const [shopBoardSort, setShopBoardSort] = useState<'revenue' | 'net' | 'bookings' | 'newest'>('revenue')
+
+  /** Take full owner-level control of a shop (audited server-side). */
+  const handleEnterShop = async (shop: { id: string; name: string }) => {
+    if (enteringShopId) return
+    setEnteringShopId(shop.id)
+    try {
+      await enterShop(shop)
+      toast.success(tx('أنت الآن تتحكم في {0}', shop.name))
+      navigate('/dashboard')
+    } catch (err: any) {
+      toast.error(err?.message || tx('تعذر الدخول إلى الصالون'))
+    } finally {
+      setEnteringShopId(null)
+    }
+  }
 
   // Queries
   const overviewQuery = useAdminOverview()
@@ -187,6 +214,20 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ initia
     }
   }, [dataSearch, shops, explorer])
 
+  const shopBoard = useMemo(() => {
+    const rows = (shops || []).map((s: any) => ({
+      ...s,
+      net: Number(s.total_revenue || 0) - Number(s.total_expenses || 0),
+    }))
+    const by: Record<typeof shopBoardSort, (a: any, b: any) => number> = {
+      revenue: (a, b) => Number(b.total_revenue || 0) - Number(a.total_revenue || 0),
+      net: (a, b) => b.net - a.net,
+      bookings: (a, b) => (b.appointments_count || 0) - (a.appointments_count || 0),
+      newest: (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')),
+    }
+    return rows.sort(by[shopBoardSort])
+  }, [shops, shopBoardSort])
+
   const handleConfirmBan = (payload: { id: string; reason: string; duration_hours: number | null }) => {
     banMutation.mutate(payload, {
       onSuccess: () => {
@@ -226,13 +267,13 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ initia
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold">
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>{tx('لوحة المدير العام الشاملة — Super Admin Control')}</span>
+              <span>{tx('المدير العام')}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-white">
-              {tx('مراقبة الحسابات، الدخول والخروج، سلوك الزبائن والحظر الفوري')}
+              {tx('مركز التحكم في المنصة')}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
-              {tx('رؤية لحظية كاملة لجميع الصالونات، أصحابها، الحلاقين، والزبائن مع تحكم كامل بالجلسات والحظر.')}
+              {tx('كل صالون، كل حساب، كل عملية — مباشرة. ادخل أي صالون وتحكم فيه كمالكه.')}
             </p>
           </div>
 
@@ -373,6 +414,137 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ initia
               loading={overviewQuery.isLoading}
               subtitle={`${counts.suspended_shops ?? 0} ${tx('صالون معلّق')}`}
             />
+          </div>
+
+          {/* Platform money — where every dinar went */}
+          <div className="bg-ink-800 border border-ink-600 rounded-3xl p-4 sm:p-5 shadow-xl">
+            <div className="flex items-center gap-2 mb-3">
+              <Wallet className="w-4 h-4 text-amber-400" />
+              <h3 className="text-white font-bold text-sm sm:text-base">{tx('أموال المنصة')}</h3>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-px bg-ink-600 rounded-2xl overflow-hidden border border-ink-600">
+              {[
+                { label: tx('الإيرادات'), value: financials.total_revenue, tone: 'text-white', icon: TrendingUp },
+                { label: tx('حصة الصالونات'), value: financials.total_shop_share, tone: 'text-emerald-400', icon: Building2 },
+                { label: tx('عمولات الحلاقين'), value: financials.total_commissions, tone: 'text-amber-300', icon: Scissors },
+                { label: tx('المدفوع للحلاقين'), value: financials.total_paid_to_barbers, tone: 'text-blue-300', icon: Wallet },
+                { label: tx('المصاريف'), value: financials.total_expenses_incurred, tone: 'text-rose-300', icon: Receipt },
+              ].map((m) => {
+                const Icon = m.icon
+                return (
+                  <div key={m.label} className="bg-ink-900 p-3 sm:p-4">
+                    <p className="text-[11px] text-slate-400 flex items-center gap-1">
+                      <Icon className="w-3 h-3" aria-hidden="true" />
+                      {m.label}
+                    </p>
+                    <p className={cn('mt-1 text-base sm:text-lg font-black num tabular-nums', m.tone)}>
+                      {overviewQuery.isLoading ? '—' : formatTND(m.value ?? 0)}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Shop control board — rank every shop and jump straight into it */}
+          <div className="bg-ink-800 border border-ink-600 rounded-3xl p-4 sm:p-5 shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-white font-bold text-sm sm:text-base flex items-center gap-2">
+                  <Gauge className="w-4 h-4 text-amber-400" />
+                  {tx('لوحة التحكم في الصالونات')}
+                </h3>
+                <p className="text-slate-400 text-xs">{tx('ادخل أي صالون بصلاحيات المالك: الحجوزات، المعاملات، الحلاقون، المصاريف، الإعدادات.')}</p>
+              </div>
+              <select
+                value={shopBoardSort}
+                onChange={(e) => setShopBoardSort(e.target.value as typeof shopBoardSort)}
+                className="bg-ink-950 border border-ink-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                aria-label={tx('ترتيب الصالونات')}
+              >
+                <option value="revenue">{tx('الأعلى إيراداً')}</option>
+                <option value="net">{tx('الأعلى صافياً')}</option>
+                <option value="bookings">{tx('الأكثر حجوزات')}</option>
+                <option value="newest">{tx('الأحدث')}</option>
+              </select>
+            </div>
+
+            {shopsQuery.isLoading ? (
+              <div className="space-y-2">
+                {Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton h-14 rounded-2xl" />)}
+              </div>
+            ) : shopBoard.length === 0 ? (
+              <p className="text-center text-slate-500 py-8 text-xs">{tx('لا توجد صالونات مسجلة بعد')}</p>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-ink-600">
+                <table className="w-full text-xs">
+                  <thead className="bg-ink-900 border-b border-ink-600 text-slate-400">
+                    <tr>
+                      <th className="py-2.5 px-3 text-start">{tx('الصالون')}</th>
+                      <th className="py-2.5 px-3 text-start hidden md:table-cell">{tx('المالك')}</th>
+                      <th className="py-2.5 px-3 text-end">{tx('الإيرادات')}</th>
+                      <th className="py-2.5 px-3 text-end hidden sm:table-cell">{tx('الصافي')}</th>
+                      <th className="py-2.5 px-3 text-end hidden lg:table-cell">{tx('الحجوزات')}</th>
+                      <th className="py-2.5 px-3 text-end hidden lg:table-cell">{tx('الحلاقون')}</th>
+                      <th className="py-2.5 px-3 text-end">{tx('إجراءات')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-ink-600/50">
+                    {shopBoard.slice(0, 12).map((s: any) => (
+                      <tr key={s.id} className="hover:bg-white/[0.02] transition-colors">
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className={cn('w-2 h-2 rounded-full flex-shrink-0', s.is_active ? 'bg-emerald-500' : 'bg-rose-500')} aria-hidden="true" />
+                            <span className="font-bold text-white truncate max-w-[180px]">{getLocalizedName(s)}</span>
+                            {!s.is_active && <Badge variant="danger">{tx('معلّق')}</Badge>}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 hidden md:table-cell">
+                          {s.owner ? (
+                            <button type="button" onClick={() => setInspectUserId(s.owner.id)} className="text-slate-300 hover:text-amber-300 truncate max-w-[160px] block text-start">
+                              {s.owner.full_name}
+                            </button>
+                          ) : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-end font-bold text-white num tabular-nums">{formatTND(s.total_revenue || 0)}</td>
+                        <td className={cn('py-2.5 px-3 text-end font-bold num tabular-nums hidden sm:table-cell', s.net >= 0 ? 'text-emerald-400' : 'text-rose-300')}>
+                          {formatTND(s.net)}
+                        </td>
+                        <td className="py-2.5 px-3 text-end text-slate-300 num hidden lg:table-cell">{s.appointments_count}</td>
+                        <td className="py-2.5 px-3 text-end text-slate-300 num hidden lg:table-cell">{s.barbers_count}</td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleEnterShop({ id: s.id, name: getLocalizedName(s) })}
+                              disabled={Boolean(enteringShopId)}
+                              className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white font-bold flex items-center gap-1 disabled:opacity-60"
+                            >
+                              {enteringShopId === s.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Gauge className="w-3.5 h-3.5" />}
+                              <span>{tx('تحكم')}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditShop(s)}
+                              className="p-1.5 rounded-lg bg-ink-900 hover:bg-ink-700 border border-ink-600 text-slate-200"
+                              title={tx('تعديل بيانات الصالون')}
+                              aria-label={tx('تعديل بيانات الصالون')}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {shopBoard.length > 12 && (
+              <button type="button" onClick={() => switchTab('data')} className="mt-3 text-xs text-amber-400 hover:text-amber-300 font-bold">
+                {tx('كل الصالونات ({0}) ←', shopBoard.length)}
+              </button>
+            )}
           </div>
 
           {/* 7-Day Platform Activity Chart */}
@@ -723,6 +895,15 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ initia
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>{tx('فحص')}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditAccount(u)}
+                              className="p-1.5 rounded-lg bg-ink-900 hover:bg-ink-700 border border-ink-600 text-slate-200"
+                              title={tx('تعديل الحساب وكلمة المرور')}
+                              aria-label={tx('تعديل الحساب وكلمة المرور')}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
                             </button>
 
                             {!isSelf && (
@@ -1258,6 +1439,25 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ initia
                       {s.address && <p className="text-slate-400 text-[11px] mt-0.5">{s.address}</p>}
                     </div>
 
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleEnterShop({ id: s.id, name: getLocalizedName(s) })}
+                      disabled={Boolean(enteringShopId)}
+                      className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-bold flex items-center gap-1 transition disabled:opacity-60"
+                    >
+                      {enteringShopId === s.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Gauge className="w-3.5 h-3.5" />}
+                      <span>{tx('تحكم كامل')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditShop(s)}
+                      className="p-1.5 rounded-xl bg-ink-950 hover:bg-ink-700 border border-ink-600 text-slate-200"
+                      title={tx('تعديل بيانات الصالون')}
+                      aria-label={tx('تعديل بيانات الصالون')}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                     {s.is_active ? (
                       <button
                         type="button"
@@ -1278,6 +1478,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ initia
                         <span>{tx('تفعيل الصالون')}</span>
                       </button>
                     )}
+                    </div>
                   </div>
 
                   {s.owner && (
@@ -1513,7 +1714,12 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ initia
         currentAdminId={currentAdmin?.id}
         onClose={() => setInspectUserId(null)}
         onOpenBan={(acc) => setBanTarget(acc)}
+        onEdit={(acc) => setEditAccount(acc)}
+        onControlShop={(shop) => { setInspectUserId(null); void handleEnterShop(shop) }}
       />
+
+      <EditAccountModal account={editAccount} currentAdminId={currentAdmin?.id} onClose={() => setEditAccount(null)} />
+      <EditShopModal shop={editShop} onClose={() => setEditShop(null)} />
 
       <BanModal
         isOpen={Boolean(banTarget)}

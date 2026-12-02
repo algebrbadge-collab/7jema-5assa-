@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, type ReactNode } from 'react'
-import { API_BASE_URL, CLIENT_ID, clearAuthToken, getAuthToken } from '../api/client'
+import { useQueryClient } from '@tanstack/react-query'
+import { API_BASE_URL, CLIENT_ID, apiClient, clearAuthToken, getAuthToken } from '../api/client'
+import { actingShopHeaders, getActingShop, setActingShop } from '../lib/actingShop'
 
 import { tx, txServer } from '../i18n'
 export interface AuthUser {
@@ -28,6 +30,14 @@ export interface AuthShop {
   pin_settings?: Record<string, boolean>
 }
 
+export interface ActingAs {
+  admin_id: string
+  admin_name: string
+  shop_id: string
+  shop_name: string
+  shop_active: boolean
+}
+
 interface AuthContextType {
   user: AuthUser | null
   shop: AuthShop | null
@@ -37,6 +47,10 @@ interface AuthContextType {
   isBarber: boolean
   isCustomer: boolean
   isAdmin: boolean
+  /** Set while the Super Admin is controlling a shop as its owner. */
+  actingAs: ActingAs | null
+  enterShop: (shop: { id: string; name: string }) => Promise<void>
+  exitShop: () => Promise<void>
   loading: boolean
   login: (email: string, password: string) => Promise<{ user: AuthUser; shop: AuthShop | null }>
   logout: () => void
@@ -69,8 +83,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [shop, setShop] = useState<AuthShop | null>(null)
   const [token, setToken] = useState<string | null>(() => getAuthToken())
   const [loading, setLoading] = useState(true)
+  const [actingAs, setActingAs] = useState<ActingAs | null>(null)
+  const queryClient = useQueryClient()
 
   const setAuth = useCallback((tk: string, u: AuthUser, s: AuthShop | null) => {
+    setActingShop(null)
+    setActingAs(null)
     clearAuthToken()
     localStorage.setItem('barbercraft_token', tk)
     writeProfileCache(u, s)
@@ -84,6 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     writeProfileCache(null, null)
     sessionStorage.removeItem('barbercraft_pin_token')
     sessionStorage.removeItem('ajjem_pin_token')
+    setActingShop(null)
+    setActingAs(null)
     setToken(null)
     setUser(null)
     setShop(null)
@@ -106,16 +126,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!tk) { setLoading(false); return }
     try {
       const res = await fetch(`${API_BASE_URL}/auth/me`, {
-        headers: { Authorization: `Bearer ${tk}`, 'x-client-id': CLIENT_ID },
+        headers: { Authorization: `Bearer ${tk}`, 'x-client-id': CLIENT_ID, ...actingShopHeaders() },
       })
       if (res.status === 401 || res.status === 403) { clearLocalSession(); return }
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
       if (data.success) {
+        // The server ignored a stale/invalid shop-control request: drop it.
+        if (getActingShop() && !data.acting_as) setActingShop(null)
+        setActingAs(data.acting_as || null)
         setUser(data.user)
         setShop(data.shop)
         setToken(tk)
-        writeProfileCache(data.user, data.shop)
+        // Never cache the impersonated owner profile as the admin's own.
+        if (!data.acting_as) writeProfileCache(data.user, data.shop)
       } else {
         clearLocalSession()
       }
@@ -175,6 +199,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { user: data.user, shop: data.shop }
   }, [setAuth])
 
+  const enterShop = useCallback(async (target: { id: string; name: string }) => {
+    // Records the take-over server-side (and validates the shop) before switching.
+    await apiClient.post(`/admin/shops/${target.id}/enter`)
+    setActingShop({ id: target.id, name: target.name })
+    queryClient.clear()
+    await refreshMe()
+  }, [queryClient, refreshMe])
+
+  const exitShop = useCallback(async () => {
+    setActingShop(null)
+    setActingAs(null)
+    queryClient.clear()
+    await refreshMe()
+  }, [queryClient, refreshMe])
+
   const value = useMemo<AuthContextType>(() => ({
     user, shop, token,
     isAuthenticated: !!user,
@@ -182,9 +221,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isBarber: user?.role === 'barber',
     isCustomer: user?.role === 'customer',
     isAdmin: user?.role === 'admin',
+    actingAs,
+    enterShop,
+    exitShop,
     loading,
     login, logout, refreshMe, setAuth,
-  }), [user, shop, token, loading, login, logout, refreshMe, setAuth])
+  }), [user, shop, token, loading, actingAs, enterShop, exitShop, login, logout, refreshMe, setAuth])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
