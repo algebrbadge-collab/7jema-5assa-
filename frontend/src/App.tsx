@@ -11,6 +11,7 @@ import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRout
 import { PinModal } from './components/ui/PinModal'
 import { OfflineBanner } from './components/ui/OfflineBanner'
 import { UpdateNotifier } from './components/ui/UpdateNotifier'
+import { TourProvider } from './components/tour/TourProvider'
 
 import { tx } from './i18n'
 // Public SaaS Pages
@@ -120,6 +121,7 @@ export function App() {
             <RealtimeProvider>
               <BrowserRouter>
             <LocaleRemount>
+            <TourProvider>
             <GlobalPinListener />
             <OfflineBanner />
             <UpdateNotifier />
@@ -173,6 +175,7 @@ export function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
+            </TourProvider>
             </LocaleRemount>
             </BrowserRouter>
 

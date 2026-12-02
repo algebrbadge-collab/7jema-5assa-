@@ -60,7 +60,7 @@ export const Settlements: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
+      <div data-tour="page-header" className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white">
@@ -79,7 +79,7 @@ export const Settlements: React.FC = () => {
       </div>
 
       {/* Settlement Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div data-tour="settle-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {isLoading ? (
           Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="h-72 bg-ink-800 rounded-2xl border border-ink-600 animate-pulse" />
@@ -170,7 +170,7 @@ export const Settlements: React.FC = () => {
               {/* Action Buttons */}
               <div className="mt-5 pt-4 border-t border-slate-800 flex items-center gap-2">
                 {isOwner && (
-                  <button
+                  <button data-tour="settle-pay"
                     onClick={() => openPaymentModal(barber, balance)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500 hover:brightness-110 text-gray-950 font-bold text-xs shadow-lg transition"
                   >
@@ -179,7 +179,7 @@ export const Settlements: React.FC = () => {
                   </button>
                 )}
 
-                <button
+                <button data-tour="settle-print"
                   onClick={() => handlePrint(s)}
                   title={tx("طباعة وصل تسوية")}
                   className={cn(

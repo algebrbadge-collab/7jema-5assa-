@@ -127,7 +127,7 @@ export function Appointments() {
   return (
     <div className="space-y-6 pb-12" dir={direction}>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div data-tour="page-header" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-[#ffffff] flex items-center gap-2">
             <Calendar className="w-7 h-7 text-amber-500" />
@@ -142,7 +142,7 @@ export function Appointments() {
 
         <div className="flex items-center gap-2.5">
           {user?.role === 'customer' ? (
-            <Link
+            <Link data-tour="appt-add"
               to="/book"
               className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:from-amber-400 hover:to-orange-400 text-[#ffffff] font-black text-xs rounded-xl shadow-lg transition-all"
             >
@@ -150,7 +150,7 @@ export function Appointments() {
               <span>{t('newBooking')}</span>
             </Link>
           ) : (
-            <button
+            <button data-tour="appt-add"
               onClick={() => setShowAddModal(true)}
               className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#ffffff] font-bold text-xs rounded-xl shadow-lg transition-all"
             >
@@ -169,7 +169,7 @@ export function Appointments() {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-ink-900 border border-ink-800 p-4 rounded-2xl flex flex-wrap items-center gap-3 text-xs">
+      <div data-tour="appt-filters" className="bg-ink-900 border border-ink-800 p-4 rounded-2xl flex flex-wrap items-center gap-3 text-xs">
         <div className="flex items-center gap-2">
           <Calendar className="w-4 h-4 text-amber-400" />
           <input
@@ -217,7 +217,7 @@ export function Appointments() {
       </div>
 
       {/* Appointments List */}
-      <div className="bg-ink-900 border border-ink-800 rounded-3xl overflow-hidden shadow-xl">
+      <div data-tour="appt-list" className="bg-ink-900 border border-ink-800 rounded-3xl overflow-hidden shadow-xl">
         {loading ? (
           <div className="flex flex-col items-center justify-center p-12 text-slate-400">
             <div className="w-8 h-8 border-2 border-amber-500/20 border-t-amber-500 rounded-full animate-spin mb-3" />

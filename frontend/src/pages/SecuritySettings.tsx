@@ -165,7 +165,7 @@ export function SecuritySettings() {
   return (
     <div className="space-y-8 max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div>
+      <div data-tour="page-header">
         <h1 className="text-2xl font-black text-white flex items-center gap-2">
           <Shield className="w-7 h-7 text-amber-500" />
           {tx("مركز الأمان وإعدادات الحساب")}
@@ -177,7 +177,7 @@ export function SecuritySettings() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* ── CARD 1: Personal Security PIN ─────────────────────────────────── */}
-        <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
+        <div data-tour="sec-pin" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
           <div className="flex items-center justify-between pb-4 border-b border-ink-800 mb-5">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-400">
@@ -203,7 +203,7 @@ export function SecuritySettings() {
           </div>
 
           {/* Granular Action Toggles */}
-          <div className="space-y-3 mb-6 bg-ink-950 p-4 rounded-2xl border border-ink-800">
+          <div data-tour="sec-pin-toggles" className="space-y-3 mb-6 bg-ink-950 p-4 rounded-2xl border border-ink-800">
             <p className="text-xs font-semibold text-slate-300 mb-2">{tx("طلب الرمز عند:")}</p>
             {[
               {
@@ -294,7 +294,7 @@ export function SecuritySettings() {
         </div>
 
         {/* ── CARD 2: Change Password ───────────────────────────────────────── */}
-        <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between">
+        <div data-tour="sec-password" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3 pb-4 border-b border-ink-800 mb-5">
               <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center text-orange-400">
@@ -377,7 +377,7 @@ export function SecuritySettings() {
       </div>
 
       {/* ── Active Sessions Section ─────────────────────────────────────────── */}
-      <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
+      <div data-tour="sec-sessions" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-ink-800 mb-5">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
@@ -430,7 +430,7 @@ export function SecuritySettings() {
       </div>
 
       {/* ── Security Audit Logs Section ─────────────────────────────────────── */}
-      <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
+      <div data-tour="sec-log" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
         <div className="flex items-center justify-between pb-4 border-b border-ink-800 mb-5">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400">

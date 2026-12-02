@@ -136,7 +136,7 @@ export const CustomerDashboard: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       {/* ── Customer Hero Banner ───────────────────────────────────────────── */}
-      <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+      <div data-tour="customer-hero" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
 
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
           <div className="space-y-3">
@@ -171,7 +171,7 @@ export const CustomerDashboard: React.FC = () => {
                   <span>{user.email}</span>
                 </div>
               )}
-              <button
+              <button data-tour="customer-edit"
                 type="button"
                 onClick={() => setShowEditModal(true)}
                 className="flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 font-bold transition-all"
@@ -183,7 +183,7 @@ export const CustomerDashboard: React.FC = () => {
           </div>
 
           <div className="self-stretch sm:self-auto flex flex-col gap-2.5">
-            <Link
+            <Link data-tour="customer-book"
               to="/book"
               className="inline-flex items-center justify-center gap-2.5 bg-amber-500 hover:from-amber-400 hover:to-orange-400 text-[#ffffff] font-black px-7 py-3.5 rounded-2xl text-base shadow-xl transition-all text-center"
             >
@@ -243,7 +243,7 @@ export const CustomerDashboard: React.FC = () => {
       </div>
 
       {/* ── Upcoming Appointments ──────────────────────────────────────────── */}
-      <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
+      <div data-tour="customer-upcoming" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
         <div className="flex items-center justify-between pb-4 border-b border-ink-800 mb-4">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-400">
@@ -348,7 +348,7 @@ export const CustomerDashboard: React.FC = () => {
 
       {/* ── Past Appointments History ──────────────────────────────────────── */}
       {past.length > 0 && (
-        <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
+        <div data-tour="customer-history" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
           <div className="flex items-center justify-between pb-4 border-b border-ink-800 mb-4">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
@@ -410,7 +410,7 @@ export const CustomerDashboard: React.FC = () => {
       )}
 
       {/* ── Salon Services Catalog ─────────────────────────────────────────── */}
-      <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
+      <div data-tour="customer-services" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl">
         <div className="flex items-center justify-between pb-4 border-b border-ink-800 mb-4">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">

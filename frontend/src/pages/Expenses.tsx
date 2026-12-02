@@ -116,7 +116,7 @@ export const Expenses: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Page Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
+      <div data-tour="page-header" className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white">{tx("إدارة المصاريف التشغيلية")}</h1>
@@ -128,7 +128,7 @@ export const Expenses: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <button
+          <button data-tour="exp-recurring"
             onClick={() => generateRecurringMutation.mutate()}
             disabled={generateRecurringMutation.isPending}
             className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs border border-slate-700 transition"
@@ -146,7 +146,7 @@ export const Expenses: React.FC = () => {
             <span>{tx("فئة مخصصة")}</span>
           </button>
 
-          <button
+          <button data-tour="exp-add"
             onClick={handleOpenAdd}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 text-gray-950 font-bold hover:brightness-110 shadow-lg transition-all text-xs"
           >
@@ -157,7 +157,7 @@ export const Expenses: React.FC = () => {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div data-tour="exp-kpis" className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatCard
           label={tx("إجمالي المصاريف المسجلة")}
           value={formatTND(totalIncurred)}
@@ -182,7 +182,7 @@ export const Expenses: React.FC = () => {
       </div>
 
       {/* Filters Bar */}
-      <div className="p-4 rounded-xl bg-ink-800 border border-ink-600 flex items-center justify-between flex-wrap gap-3">
+      <div data-tour="exp-filters" className="p-4 rounded-xl bg-ink-800 border border-ink-600 flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3 flex-wrap">
           {/* Category filter */}
           <div className="relative">
@@ -239,7 +239,7 @@ export const Expenses: React.FC = () => {
       </div>
 
       {/* Expenses Table */}
-      <div className="bg-ink-800 rounded-2xl border border-ink-600 overflow-hidden shadow-xl">
+      <div data-tour="exp-table" className="bg-ink-800 rounded-2xl border border-ink-600 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-xs">
             <thead>

@@ -65,12 +65,12 @@ export const Dashboard: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in" dir={direction}>
       {/* ── Period Selector Header ────────────────────────────────────────── */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div data-tour="page-header" className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">{t('overviewTitle')}</h1>
           <p className="text-slate-400 text-xs sm:text-sm mt-0.5">{t('overviewSubtitle')}</p>
         </div>
-        <div className="flex gap-1 p-1 bg-ink-800 rounded-xl border border-ink-600 overflow-x-auto max-w-full">
+        <div data-tour="period-tabs" className="flex gap-1 p-1 bg-ink-800 rounded-xl border border-ink-600 overflow-x-auto max-w-full">
           {periodKeys.map((key) => (
             <button
               key={key}
@@ -89,7 +89,7 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* ── Owner Quick Share Booking Widget ─────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-amber-500/15 border border-amber-500/30 p-4 sm:p-5 shadow-lg">
+      <div data-tour="booking-widget" className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-amber-500/15 border border-amber-500/30 p-4 sm:p-5 shadow-lg">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 flex-shrink-0 shadow-md">
@@ -145,7 +145,7 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* ── Top KPI Row ───────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div data-tour="kpi-main" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           label={t('totalRevenue')}
           value={formatTND(overview?.total_revenue || 0)}
@@ -178,7 +178,7 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* ── Second KPI Row ────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div data-tour="kpi-cash" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           label={t('totalCollected')}
           value={formatTND(overview?.total_collected || 0)}
@@ -238,7 +238,7 @@ export const Dashboard: React.FC = () => {
       )}
 
       {/* ── Charts Row ────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div data-tour="charts" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Revenue Chart */}
         <div className="lg:col-span-2 bg-ink-800 rounded-2xl sm:rounded-3xl border border-ink-600 p-4 sm:p-6 shadow-xl">
           <div className="flex items-center justify-between mb-4">
@@ -261,7 +261,7 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* ── Barber Summary + Top Barber ───────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <div data-tour="barber-performance" className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         {/* Top Barber Highlight */}
         {topBarber && (
           <div className="bg-amber-500/15 rounded-2xl sm:rounded-3xl border border-amber-500/25 p-5 flex flex-col items-center text-center justify-center shadow-xl">

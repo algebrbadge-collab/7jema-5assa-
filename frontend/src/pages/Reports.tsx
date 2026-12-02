@@ -85,7 +85,7 @@ export const Reports: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
+      <div data-tour="page-header" className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white">{tx("التقارير المالية والمحاسبية")}</h1>
@@ -97,14 +97,14 @@ export const Reports: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
+          <button data-tour="report-export"
             onClick={exportCSV}
             className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs border border-slate-700 transition"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{tx("تصدير Excel (CSV)")}</span>
           </button>
-          <button
+          <button data-tour="report-print"
             onClick={handlePrint}
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 text-gray-950 font-bold text-xs hover:brightness-110 shadow-lg transition"
           >
@@ -117,7 +117,7 @@ export const Reports: React.FC = () => {
       {/* Report Switcher & Date Controls */}
       <div className="p-4 rounded-xl bg-ink-800 border border-ink-600 flex items-center justify-between flex-wrap gap-4">
         {/* Toggle P&L vs Cash Flow */}
-        <div className="flex gap-1 p-1 bg-slate-900 rounded-xl border border-slate-700 text-xs">
+        <div data-tour="report-switch" className="flex gap-1 p-1 bg-slate-900 rounded-xl border border-slate-700 text-xs">
           <button
             onClick={() => setReportType('pnl')}
             className={cn(
@@ -141,7 +141,7 @@ export const Reports: React.FC = () => {
         </div>
 
         {/* Date Inputs */}
-        <div className="flex items-center gap-2 text-xs">
+        <div data-tour="report-dates" className="flex items-center gap-2 text-xs">
           <span className="text-slate-400">{tx("من:")}</span>
           <input
             type="date"

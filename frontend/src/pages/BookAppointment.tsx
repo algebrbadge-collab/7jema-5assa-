@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 import { useAuth } from '../contexts/AuthContext'
 import { API_BASE_URL, apiClient } from '../api/client'
 import { RealtimeStream } from '../lib/realtimeStream'
+import { HelpMenu } from '../components/tour/HelpMenu'
 
 import { tx } from '../i18n'
 import { getLocalizedName } from '../lib/utils'
@@ -248,6 +249,8 @@ export function BookAppointment() {
           <BrandMark />
           <span className="font-bold text-lg text-white truncate">{shopDisplayName}</span>
         </Link>
+        <div className="flex items-center gap-2">
+        <HelpMenu compact />
         {user ? (
           <Link to="/dashboard" className="text-xs text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1">
             <span>{user.role === 'customer' ? tx("حسابي ومواعيدي") : tx("لوحة التحكم")}</span>
@@ -264,6 +267,7 @@ export function BookAppointment() {
             </Link>
           </div>
         )}
+        </div>
       </header>
 
       {/* ── Main Booking Card ─────────────────────────────────────────────── */}
@@ -276,7 +280,7 @@ export function BookAppointment() {
               <p className="text-xs text-slate-400 mt-1">{tx("اختر خدماتك والحلاق المفضل في بضع نقرات")}</p>
 
               {/* Progress Steps */}
-              <div className="flex items-center justify-center gap-2 mt-4">
+              <div data-tour="book-progress" className="flex items-center justify-center gap-2 mt-4">
                 {[1, 2, 3].map((s) => (
                   <div
                     key={s}
@@ -293,7 +297,7 @@ export function BookAppointment() {
           {step === 1 && (
             <div className="space-y-5">
               {/* Choose Service */}
-              <div>
+              <div data-tour="book-service">
                 <label className="block text-xs font-bold text-slate-300 mb-2">{tx("اختر الخدمة المطلوبة *")}</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto ps-1">
                   {services.map((svc) => {
@@ -320,7 +324,7 @@ export function BookAppointment() {
               </div>
 
               {/* Choose Barber */}
-              <div>
+              <div data-tour="book-barber">
                 <label className="block text-xs font-bold text-slate-300 mb-2">{tx("اختر الحلاق المفضّل (اختياري)")}</label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   <div
@@ -349,7 +353,7 @@ export function BookAppointment() {
                 </div>
               </div>
 
-              <button
+              <button data-tour="book-continue"
                 type="button"
                 disabled={!selectedService}
                 onClick={() => setStep(2)}

@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
 import { useRealtime, type RealtimeStatus } from '../../contexts/RealtimeContext'
 import { cn } from '../../lib/utils'
+import { HelpMenu } from '../tour/HelpMenu'
 
 import { tx } from '../../i18n'
 const pageTitleKeys: Record<string, Parameters<ReturnType<typeof useLocale>['t']>[0]> = {
@@ -125,6 +126,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         <button
           type="button"
           onClick={onOpenMobileMenu}
+          data-tour="menu-button"
           className="md:hidden icon-btn bg-white/[0.04] border-white/10"
           aria-label={tx("فتح القائمة الرئيسية")}
         >
@@ -145,6 +147,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         <button
           type="button"
           onClick={isLive ? undefined : reconnect}
+          data-tour="live-status"
           className={cn(
             'flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-bold border transition-all',
             style.chip,
@@ -171,6 +174,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         <button
           type="button"
           onClick={toggleSound}
+          data-tour="sound-toggle"
           className={cn('icon-btn', soundEnabled && 'text-amber-300 bg-amber-500/10 border-amber-500/20')}
           title={soundEnabled ? tx("تنبيهات صوتية مفعلة (انقر للكتم)") : tx("تنبيهات صوتية مكتومة (انقر للتفعيل)")}
           aria-label={tx("تبديل التنبيهات الصوتية")}
@@ -182,6 +186,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         {isOwner && (
           <Link
             to="/share"
+            data-tour="share-link"
             className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 hover:bg-amber-500/20 text-xs font-bold transition-all"
             title={tx("مشاركة رابط الحجز")}
           >
@@ -193,6 +198,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         <button
           type="button"
           onClick={() => queryClient.invalidateQueries()}
+          data-tour="refresh"
           className="icon-btn hidden sm:inline-flex"
           title={t('refresh')}
           aria-label={t('refresh')}
@@ -204,8 +210,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
           <CalendarDays className="w-4 h-4" />
         </Link>
 
+        <HelpMenu />
+
         <select
           id="app-locale"
+          data-tour="language"
           value={locale}
           onChange={(event) => setLocale(event.target.value as typeof locale)}
           className="max-w-20 sm:max-w-28 h-9 bg-white/[0.04] border border-white/10 text-slate-300 text-xs rounded-xl px-2 focus:outline-none focus:border-amber-500/70"

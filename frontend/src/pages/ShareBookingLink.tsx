@@ -241,7 +241,7 @@ export function ShareBookingLink() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12 animate-fade-in">
       {/* ── Top Header Banner ────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-3xl bg-amber-500/20 border border-amber-500/30 p-6 sm:p-8 shadow-xl">
+      <div data-tour="share-header" className="relative overflow-hidden rounded-3xl bg-amber-500/20 border border-amber-500/30 p-6 sm:p-8 shadow-xl">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
@@ -278,7 +278,7 @@ export function ShareBookingLink() {
       </div>
 
       {/* ── Primary Link Sharing Card ────────────────────────────────────── */}
-      <div className="bg-ink-800 rounded-3xl border border-ink-600 p-5 sm:p-7 shadow-xl space-y-4">
+      <div data-tour="share-main" className="bg-ink-800 rounded-3xl border border-ink-600 p-5 sm:p-7 shadow-xl space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
@@ -337,7 +337,7 @@ export function ShareBookingLink() {
       </div>
 
       {/* ── Section: Per-Barber Booking Links ("روابط الحلاقين المباشرة") ─── */}
-      <div className="bg-ink-800 rounded-3xl border border-ink-600 p-5 sm:p-7 shadow-xl space-y-6">
+      <div data-tour="share-barbers" className="bg-ink-800 rounded-3xl border border-ink-600 p-5 sm:p-7 shadow-xl space-y-6">
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -465,7 +465,7 @@ export function ShareBookingLink() {
       {/* ── Section: QR Code Studio & Printable Standee ──────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* QR Code Card */}
-        <div className="lg:col-span-5 bg-ink-800 rounded-3xl border border-ink-600 p-6 shadow-xl flex flex-col justify-between">
+        <div data-tour="share-qr" className="lg:col-span-5 bg-ink-800 rounded-3xl border border-ink-600 p-6 shadow-xl flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
@@ -524,7 +524,7 @@ export function ShareBookingLink() {
         {/* Templates & Customer Journey */}
         <div className="lg:col-span-7 space-y-6">
           {/* Ready-made Text Templates */}
-          <div className="bg-ink-800 rounded-3xl border border-ink-600 p-6 shadow-xl space-y-4">
+          <div data-tour="share-templates" className="bg-ink-800 rounded-3xl border border-ink-600 p-6 shadow-xl space-y-4">
             <div className="flex items-center gap-2">
               <MessageCircle className="w-5 h-5 text-emerald-400" />
               <h2 className="text-base font-bold text-white">{tx("نماذج رسائل جاهزة للدعوة والواتساب")}</h2>

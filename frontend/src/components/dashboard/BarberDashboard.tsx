@@ -65,7 +65,7 @@ export const BarberDashboard: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Barber Welcome & Period Filter */}
-      <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl relative overflow-hidden">
+      <div data-tour="barber-hero" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl relative overflow-hidden">
 
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
           <div className="flex items-center gap-4">
@@ -85,7 +85,7 @@ export const BarberDashboard: React.FC = () => {
 
           <div className="flex items-center gap-2 self-stretch md:self-auto justify-between md:justify-end">
             {/* Period Selector */}
-            <div className="flex gap-1 p-1 bg-ink-950 rounded-xl border border-ink-600">
+            <div data-tour="period-tabs" className="flex gap-1 p-1 bg-ink-950 rounded-xl border border-ink-600">
               {periods.map(({ key, label }) => (
                 <button
                   key={key}
@@ -114,7 +114,7 @@ export const BarberDashboard: React.FC = () => {
 
         {/* Quick Commission Rate Notice */}
         {barber?.commission_rate && (
-          <div className="mt-4 pt-4 border-t border-ink-600/60 flex items-center justify-between text-xs text-slate-400">
+          <div data-tour="barber-rate" className="mt-4 pt-4 border-t border-ink-600/60 flex items-center justify-between text-xs text-slate-400">
             <span className="flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               {tx("نسبة عمولتك المعتمدة مع الصالون:")} <strong className="text-amber-400 font-bold">{barber.commission_rate}%</strong>
@@ -127,7 +127,7 @@ export const BarberDashboard: React.FC = () => {
       </div>
 
       {/* KPI Cards for the Barber */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div data-tour="barber-kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label={tx("خدماتي المنجزة")}
           value={tx("{0} خدمة", servicesCount)}
@@ -163,7 +163,7 @@ export const BarberDashboard: React.FC = () => {
       </div>
 
       {/* Quick Action Shortcuts */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div data-tour="barber-shortcuts" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Link
           to="/quick-entry"
           className="flex items-center justify-between p-4 bg-ink-900 hover:bg-amber-500/10 border border-ink-800 hover:border-amber-500/40 rounded-2xl transition-all group"
@@ -216,7 +216,7 @@ export const BarberDashboard: React.FC = () => {
       {/* Split Section: Today's Appointments & Recent Services */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Today's Appointments */}
-        <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl flex flex-col">
+        <div data-tour="barber-today" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl flex flex-col">
           <div className="flex items-center justify-between pb-4 border-b border-ink-800 mb-4">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400">
@@ -272,7 +272,7 @@ export const BarberDashboard: React.FC = () => {
         </div>
 
         {/* Recent Transactions Done */}
-        <div className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl flex flex-col">
+        <div data-tour="barber-recent" className="bg-ink-900 border border-ink-800 rounded-3xl p-6 shadow-xl flex flex-col">
           <div className="flex items-center justify-between pb-4 border-b border-ink-800 mb-4">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">

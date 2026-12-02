@@ -114,7 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
       </div>
 
       {/* Nav Links */}
-      <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
+      <nav data-tour="sidebar-nav" className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
         {navItems.map(({ to, label, icon: Icon, shortcut }) => {
           const isActive =
             to === '/dashboard'
@@ -162,7 +162,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
       </nav>
 
       {/* User Profile & Logout Box */}
-      <div className="p-2 border-t border-white/[0.06]">
+      <div data-tour="account" className="p-2 border-t border-white/[0.06]">
         {!collapsed ? (
           <div className="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] border border-white/[0.06]">
             <div className="flex items-center gap-2.5 overflow-hidden">

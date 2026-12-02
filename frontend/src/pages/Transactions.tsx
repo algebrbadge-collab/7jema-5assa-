@@ -158,7 +158,7 @@ export const Transactions: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
+      <div data-tour="page-header" className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white">
@@ -175,7 +175,7 @@ export const Transactions: React.FC = () => {
           </p>
         </div>
 
-        <button
+        <button data-tour="tx-add"
           onClick={handleOpenAdd}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 text-gray-950 font-bold hover:brightness-110 shadow-lg transition-all"
         >
@@ -185,7 +185,7 @@ export const Transactions: React.FC = () => {
       </div>
 
       {/* Filter Bar */}
-      <div className="p-4 rounded-xl bg-ink-800 border border-ink-600 flex items-center justify-between flex-wrap gap-3">
+      <div data-tour="tx-filters" className="p-4 rounded-xl bg-ink-800 border border-ink-600 flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3 flex-wrap">
           {/* Barber filter (Only shown to owner) */}
           {user?.role !== 'barber' && (
@@ -225,7 +225,7 @@ export const Transactions: React.FC = () => {
       </div>
 
       {/* Transactions Table */}
-      <div className="bg-ink-800 rounded-2xl border border-ink-600 overflow-hidden shadow-xl">
+      <div data-tour="tx-table" className="bg-ink-800 rounded-2xl border border-ink-600 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-xs">
             <thead>

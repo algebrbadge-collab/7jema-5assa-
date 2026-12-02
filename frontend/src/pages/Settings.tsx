@@ -145,7 +145,7 @@ export const Settings: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in max-w-5xl mx-auto">
       {/* Header */}
-      <div>
+      <div data-tour="page-header">
         <div className="flex items-center gap-2">
           <SettingsIcon className="w-5 h-5 text-amber-400" />
           <h1 className="text-xl font-bold text-white">{tx("إعدادات المحل والخدمات")}</h1>
@@ -158,7 +158,7 @@ export const Settings: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Left: Services Catalog (2 cols) */}
-        <div className="md:col-span-2 space-y-4">
+        <div data-tour="settings-services" className="md:col-span-2 space-y-4">
           <div className="bg-ink-800 rounded-2xl border border-ink-600 p-5 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -166,7 +166,7 @@ export const Settings: React.FC = () => {
                 <p className="text-slate-400 text-xs mt-0.5">{tx("الأسعار الافتراضية بالدينار والمليم التونسي")}</p>
               </div>
 
-              <button
+              <button data-tour="settings-add-service"
                 onClick={openAddService}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 text-gray-950 font-bold text-xs hover:bg-amber-400 transition"
               >
@@ -236,7 +236,7 @@ export const Settings: React.FC = () => {
         {/* Right: Shop Info & Database Status */}
         <div className="space-y-4">
           {/* Shop Profile Card */}
-          <div className="bg-ink-800 rounded-2xl border border-ink-600 p-5 shadow-xl space-y-4">
+          <div data-tour="settings-shop" className="bg-ink-800 rounded-2xl border border-ink-600 p-5 shadow-xl space-y-4">
             <h3 className="font-bold text-white text-sm border-b border-slate-800 pb-2">{tx("بيانات الصالون")}</h3>
 
             <div>

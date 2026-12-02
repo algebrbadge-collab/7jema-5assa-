@@ -89,7 +89,7 @@ export const QuickEntry: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
       {/* Header */}
-      <div className="text-center md:text-start">
+      <div data-tour="page-header" className="text-center md:text-start">
         <div className="flex items-center gap-2 justify-center md:justify-start">
           <Zap className="w-6 h-6 text-amber-400 fill-amber-400" />
           <h1 className="text-2xl font-black text-white">{tx("شاشة الإدخال السريع (POS)")}</h1>
@@ -104,7 +104,7 @@ export const QuickEntry: React.FC = () => {
         {/* Step 1 & 2: Main Entry Area */}
         <div className="md:col-span-2 space-y-4">
           {/* 1. Pick Barber */}
-          <div className="bg-ink-800 rounded-2xl border border-ink-600 p-4">
+          <div data-tour="qe-barber" className="bg-ink-800 rounded-2xl border border-ink-600 p-4">
             <label className="block text-xs font-bold text-slate-300 mb-2.5">
               {tx("1. اختر الحلاق المنفذ للخدمة:")}
             </label>
@@ -144,7 +144,7 @@ export const QuickEntry: React.FC = () => {
           </div>
 
           {/* 2. Pick Service */}
-          <div className="bg-ink-800 rounded-2xl border border-ink-600 p-4">
+          <div data-tour="qe-service" className="bg-ink-800 rounded-2xl border border-ink-600 p-4">
             <label className="block text-xs font-bold text-slate-300 mb-2.5">
               {tx("2. اختر نوع الخدمة:")}
             </label>
@@ -178,7 +178,7 @@ export const QuickEntry: React.FC = () => {
           </div>
 
           {/* Price Adjuster */}
-          <div className="bg-ink-800 rounded-2xl border border-ink-600 p-4 flex items-center justify-between flex-wrap gap-3">
+          <div data-tour="qe-price" className="bg-ink-800 rounded-2xl border border-ink-600 p-4 flex items-center justify-between flex-wrap gap-3">
             <div>
               <span className="text-xs text-slate-400 block">{tx("السعر القابل للتعديل:")}</span>
               <div className="flex items-center gap-2 mt-1">
@@ -214,7 +214,7 @@ export const QuickEntry: React.FC = () => {
 
         {/* Step 3: Big Save Card */}
         <div className="space-y-4">
-          <div className="bg-ink-800 rounded-2xl border border-amber-500/30 p-5 shadow-2xl flex flex-col justify-between h-full">
+          <div data-tour="qe-summary" className="bg-ink-800 rounded-2xl border border-amber-500/30 p-5 shadow-2xl flex flex-col justify-between h-full">
             <div>
               <div className="flex items-center gap-2 mb-4 border-b border-slate-800 pb-3">
                 <Scissors className="w-5 h-5 text-amber-400" />
@@ -292,7 +292,7 @@ export const QuickEntry: React.FC = () => {
       </div>
 
       {/* Recent Entries */}
-      <div className="bg-ink-800 rounded-2xl border border-ink-600 p-5 shadow-xl">
+      <div data-tour="qe-recent" className="bg-ink-800 rounded-2xl border border-ink-600 p-5 shadow-xl">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-slate-400" />

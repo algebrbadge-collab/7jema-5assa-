@@ -269,7 +269,7 @@ export const Layout: React.FC = () => {
       )}
 
       {/* ── Mobile Bottom Navigation Bar ──────────────────────────────────── */}
-      <nav className="fixed bottom-0 end-0 start-0 md:hidden z-40 bg-ink-950/90 backdrop-blur-xl border-t border-white/[0.06] pb-[env(safe-area-inset-bottom)]" aria-label={tx("التنقل السريع")}>
+      <nav data-tour="mobile-nav" className="fixed bottom-0 end-0 start-0 md:hidden z-40 bg-ink-950/90 backdrop-blur-xl border-t border-white/[0.06] pb-[env(safe-area-inset-bottom)]" aria-label={tx("التنقل السريع")}>
         <div className="flex items-center justify-around h-16">
           {mobileNav.map(({ to, label, icon: Icon, isCenter }) => {
             const isActive = location.pathname === to

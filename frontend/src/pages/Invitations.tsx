@@ -92,7 +92,7 @@ export function Invitations() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div data-tour="page-header" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-[#ffffff] flex items-center gap-2">
             <UserPlus className="w-7 h-7 text-amber-500" />
@@ -104,7 +104,7 @@ export function Invitations() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <button
+          <button data-tour="invite-create"
             onClick={() => setShowModal(true)}
             className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#ffffff] font-bold text-xs rounded-xl shadow-lg transition-all"
           >
@@ -122,7 +122,7 @@ export function Invitations() {
       </div>
 
       {/* Invitations Table */}
-      <div className="bg-ink-900 border border-ink-800 rounded-3xl overflow-hidden shadow-xl">
+      <div data-tour="invite-table" className="bg-ink-900 border border-ink-800 rounded-3xl overflow-hidden shadow-xl">
         {loading ? (
           <div className="flex flex-col items-center justify-center p-12 text-slate-400">
             <div className="w-8 h-8 border-2 border-amber-500/20 border-t-amber-500 rounded-full animate-spin mb-3" />
@@ -204,7 +204,7 @@ export function Invitations() {
                       <td className="py-3.5 px-4 text-center">
                         {isPending ? (
                           <div className="inline-flex items-center gap-1.5">
-                          <button
+                          <button data-tour="invite-qr"
                             type="button"
                             onClick={() => setQrInvite(inv)}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-ink-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs transition-all border border-ink-600"

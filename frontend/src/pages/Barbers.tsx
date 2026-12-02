@@ -73,7 +73,7 @@ export const Barbers: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Page Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
+      <div data-tour="page-header" className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white">{tx("إدارة الحلاقين والعمولات")}</h1>
@@ -84,7 +84,7 @@ export const Barbers: React.FC = () => {
           </p>
         </div>
 
-        <button
+        <button data-tour="barber-add"
           onClick={openAddModal}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-gray-950 font-bold hover:brightness-110 shadow-lg transition-all"
         >
@@ -94,7 +94,7 @@ export const Barbers: React.FC = () => {
       </div>
 
       {/* Critical Rule Callout */}
-      <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
+      <div data-tour="barber-rule" className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
         <ShieldAlert className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
         <div className="text-sm">
           <p className="font-bold text-amber-300">{tx("مبدأ النزاهة المحاسبية (Historical Snapshots):")}</p>
@@ -105,7 +105,7 @@ export const Barbers: React.FC = () => {
       </div>
 
       {/* Barbers Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div data-tour="barber-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {barbersLoading ? (
           Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="h-64 bg-ink-800 rounded-2xl border border-ink-600 animate-pulse" />
